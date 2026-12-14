@@ -1,0 +1,157 @@
+name: Venggram IPA
+
+# Собирает неподписанную (точнее, подписанную фейковым сертификатом) Venggram.ipa.
+# Перед установкой её нужно переподписать своим сертификатом (Feather, KSign, ESign, zsign).
+#
+# Нужны секреты репозитория (Settings ▸ Secrets and variables ▸ Actions):
+#   VENGGRAM_API_ID    — api_id с https://my.telegram.org/apps
+#   VENGGRAM_API_HASH  — api_hash оттуда же
+
+on:
+  workflow_dispatch:
+    inputs:
+      bundle_id:
+        description: 'Bundle ID готового приложения'
+        required: true
+        default: 'com.venggram.app'
+      display_name:
+        description: 'Название под иконкой'
+        required: true
+        default: 'Венграм'
+
+jobs:
+  build:
+    # Образ с Xcode 27 (Telegram 13.x собирается на Xcode 27.1, см. versions.json).
+    runs-on: xcode-27
+    timeout-minutes: 360
+
+    steps:
+      - name: Check secrets
+        env:
+          API_ID: ${{ secrets.VENGGRAM_API_ID }}
+          API_HASH: ${{ secrets.VENGGRAM_API_HASH }}
+        run: |
+          if [ -z "$API_ID" ] || [ -z "$API_HASH" ]; then
+            echo "::error::Добавь секреты VENGGRAM_API_ID и VENGGRAM_API_HASH (Settings > Secrets and variables > Actions)."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Select Xcode
+        run: |
+          XCODE_VERSION=$(python3 -c 'import json;print(json.load(open("versions.json"))["xcode"])')
+          if [ -d "/Applications/Xcode_$XCODE_VERSION.app" ]; then
+            sudo xcode-select -s "/Applications/Xcode_$XCODE_VERSION.app/Contents/Developer"
+          else
+            echo "::warning::Xcode $XCODE_VERSION не найден, собираю на Xcode по умолчанию."
+          fi
+          xcodebuild -version
+          df -h /
+
+      - name: Free disk space
+        run: |
+          # Сборка Telegram занимает десятки гигабайт: убираем лишние Xcode и симуляторы.
+          CURRENT=$(xcode-select -p | sed 's#/Contents/Developer##')
+          KEEP=$(cd "$CURRENT" && pwd -P)
+          for app in /Applications/Xcode*.app; do
+            if [ -L "$app" ]; then
+              continue
+            fi
+            if [ "$(cd "$app" && pwd -P)" != "$KEEP" ]; then
+              sudo rm -rf "$app" || true
+            fi
+          done
+          xcrun simctl delete all || true
+          sudo rm -rf ~/Library/Developer/CoreSimulator/Caches || true
+          df -h /
+
+      - name: Create canonical source directory
+        run: |
+          # Пути исходников попадают в бинарник, поэтому собираем из постоянной папки (как в CI Telegram).
+          sudo mkdir -p /Users/Shared
+          sudo chown "$(whoami)" /Users/Shared
+          cp -R "$GITHUB_WORKSPACE" /Users/Shared/telegram-ios
+
+      - name: Write configuration
+        env:
+          API_ID: ${{ secrets.VENGGRAM_API_ID }}
+          API_HASH: ${{ secrets.VENGGRAM_API_HASH }}
+        run: |
+          cd /Users/Shared/telegram-ios
+          python3 - <<'EOF'
+          import json, os
+          config = json.load(open('build-system/appstore-configuration.json'))
+          config['api_id'] = os.environ['API_ID']
+          config['api_hash'] = os.environ['API_HASH']
+          config['is_appstore_build'] = 'false'
+          json.dump(config, open('build-system/venggram-configuration.json', 'w'), indent=4)
+          EOF
+
+      - name: Build
+        run: |
+          set -x
+          cd /Users/Shared/telegram-ios
+          APP_VERSION=$(python3 -c 'import json;print(json.load(open("versions.json"))["app"])')
+          BUILD_NUMBER=$(( $(cat build_number_offset) + ${{ github.run_number }} ))
+          echo "APP_VERSION=$APP_VERSION" >> "$GITHUB_ENV"
+          echo "BUILD_NUMBER=$BUILD_NUMBER" >> "$GITHUB_ENV"
+
+          python3 build-system/Make/ImportCertificates.py --path build-system/fake-codesigning/certs
+          python3 -u build-system/Make/Make.py \
+            --overrideXcodeVersion \
+            --bazelUserRoot="/private/var/tmp/_bazel_venggram" \
+            build \
+            --configurationPath="build-system/venggram-configuration.json" \
+            --codesigningInformationPath=build-system/fake-codesigning \
+            --configuration=release_arm64 \
+            --buildNumber="$BUILD_NUMBER" \
+            --outputBuildArtifactsPath=build/artifacts
+
+      - name: Rename bundle and package
+        env:
+          NEW_BUNDLE_ID: ${{ github.event.inputs.bundle_id }}
+          DISPLAY_NAME: ${{ github.event.inputs.display_name }}
+        run: |
+          set -e
+          cd /Users/Shared/telegram-ios/build/artifacts
+          OLD_BUNDLE_ID="ph.telegra.Telegraph"
+          rm -rf work && mkdir work && cd work
+          unzip -q ../Telegram.ipa
+
+          # Свой bundle ID (у приложения и всех расширений), чтобы мод не заменил официальный Telegram.
+          find Payload -name Info.plist -path '*.app*' | while read -r plist; do
+            current=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$plist" 2>/dev/null || true)
+            case "$current" in
+              "$OLD_BUNDLE_ID"*)
+                /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier ${NEW_BUNDLE_ID}${current#$OLD_BUNDLE_ID}" "$plist"
+                ;;
+            esac
+            wk=$(/usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionAttributes:WKAppBundleIdentifier' "$plist" 2>/dev/null || true)
+            case "$wk" in
+              "$OLD_BUNDLE_ID"*)
+                /usr/libexec/PlistBuddy -c "Set :NSExtension:NSExtensionAttributes:WKAppBundleIdentifier ${NEW_BUNDLE_ID}${wk#$OLD_BUNDLE_ID}" "$plist"
+                ;;
+            esac
+          done
+          MAIN_PLIST=Payload/Telegram.app/Info.plist
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName $DISPLAY_NAME" "$MAIN_PLIST" 2>/dev/null \
+            || /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string $DISPLAY_NAME" "$MAIN_PLIST"
+
+          mkdir -p ../out
+          # Полная версия: со всеми расширениями (уведомления, «Поделиться», виджеты).
+          zip -qry "../out/Venggram-${APP_VERSION}-${BUILD_NUMBER}.ipa" Payload
+          # Lite: без расширений и часов. Проще подписать сертификатом без App Groups.
+          rm -rf Payload/Telegram.app/PlugIns Payload/Telegram.app/Watch Payload/Telegram.app/Extensions
+          zip -qry "../out/Venggram-${APP_VERSION}-${BUILD_NUMBER}-lite.ipa" Payload
+          ls -lh ../out
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Venggram-${{ env.APP_VERSION }}-${{ env.BUILD_NUMBER }}
+          path: /Users/Shared/telegram-ios/build/artifacts/out/*.ipa
+          retention-days: 14
