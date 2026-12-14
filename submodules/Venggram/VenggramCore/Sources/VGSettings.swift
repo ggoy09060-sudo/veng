@@ -12,6 +12,10 @@ public enum VGKey: String, CaseIterable {
     // Информация
     case showPeerId
     case showDatacenter
+    case showRegistrationDate
+
+    // Вкладки
+    case hideCallsTab
 
     // Разделы меню
     case hidePremiumRow

@@ -79,9 +79,13 @@ enum VGCatalog {
     /// The sections in the order the main screen lists them.
     static let sections: [VGSection] = [
         VGSection(id: "appearance", title: "Внешний вид", subtitle: "Аватарки, пузыри сообщений, эффекты", icon: VGIcon(symbol: "paintbrush.fill", color: 0x5856D6), kind: .planned([
-            "Форма аватарок: круг, скруглённый квадрат, квадрат",
-            "Скругление пузырей сообщений",
-            "Скрыть полосу историй над чатами"
+            "Квадратные аватарки вместо круглых",
+            "Компактный список чатов",
+            "Скруглённые и прозрачные пузыри сообщений",
+            "Обводка сообщений своим цветом",
+            "OLED-тема: чистый чёрный фон",
+            "Скрыть полосу историй над чатами",
+            "Старый интерфейс Telegram 11.15"
         ])),
         VGSection(id: "notifications", title: "Уведомления", subtitle: "Локальные уведомления", icon: VGIcon(symbol: "bell.fill", color: 0xFF3B30), kind: .planned([
             "Уведомление, когда собеседник удалил сообщение",
@@ -115,16 +119,20 @@ enum VGCatalog {
             "Подтверждение перед звонком",
             "Размытие приложения в переключателе приложений"
         ])),
-        VGSection(id: "info", title: "Информация", subtitle: "ID, дата-центр", icon: VGIcon(symbol: "info.circle.fill", color: 0x007AFF), kind: .options([
+        VGSection(id: "info", title: "Информация", subtitle: "ID, дата-центр, регистрация", icon: VGIcon(symbol: "info.circle.fill", color: 0x007AFF), kind: .options([
             VGGroup(header: "В профиле", toggles: [
                 VGToggle(.showPeerId, "Показывать ID", subtitle: "Нажми на ID в профиле, чтобы скопировать"),
-                VGToggle(.showDatacenter, "Показывать дата-центр", subtitle: "Определяется по фото профиля")
-            ], footer: "Примерная дата регистрации по ID появится позже.")
+                VGToggle(.showDatacenter, "Показывать дата-центр", subtitle: "Определяется по фото профиля"),
+                VGToggle(.showRegistrationDate, "Примерная дата регистрации", subtitle: "Оценка по ID, со знаком «≈», может ошибаться на месяцы")
+            ], footer: "Точной даты создания аккаунта у Telegram нет. Дата регистрации считается по ID и показывается приблизительно.")
         ])),
-        VGSection(id: "advanced", title: "Дополнительно", subtitle: "Вибрация, подтверждения, ускорение", icon: VGIcon(symbol: "slider.horizontal.3", color: 0x8E8E93), kind: .planned([
+        VGSection(id: "advanced", title: "Дополнительно", subtitle: "Вибрация, реакции, ускорение", icon: VGIcon(symbol: "slider.horizontal.3", color: 0x8E8E93), kind: .planned([
+            "Убрать реакции под сообщениями",
+            "Полное время у системных сообщений",
             "Выключить вибрацию",
             "Подтверждение перед отправкой стикера или голосового",
-            "Ускорить анимации"
+            "Ускорить анимации интерфейса",
+            "Бесконечные недавние стикеры"
         ])),
         VGSection(id: "menu", title: "Разделы меню", subtitle: "Что показывать в настройках Telegram", icon: VGIcon(symbol: "eye.fill", color: 0xFF9500), kind: .options([
             VGGroup(header: "Скрыть в настройках", toggles: [
@@ -138,7 +146,8 @@ enum VGCatalog {
         ])),
         VGSection(id: "tabs", title: "Вкладки", subtitle: "Нижняя панель и её вкладки", icon: VGIcon(symbol: "rectangle.grid.1x2.fill", color: 0x5AC8FA), kind: .options([
             VGGroup(header: "Нижняя панель", toggles: [
-                VGToggle(.hideContactsTab, "Скрыть «Контакты»")
+                VGToggle(.hideContactsTab, "Скрыть «Контакты»"),
+                VGToggle(.hideCallsTab, "Скрыть «Звонки»")
             ], footer: "Применяется после перезапуска приложения.")
         ])),
         VGSection(id: "fonts", title: "Шрифты", subtitle: "Свой шрифт для всего приложения", icon: VGIcon(symbol: "textformat", color: 0xAF52DE), kind: .planned([
@@ -181,6 +190,46 @@ enum VGCatalog {
         ])),
         VGSection(id: "localization", title: "Локализация", subtitle: "Свой перевод меню Венграм", icon: VGIcon(symbol: "character.bubble.fill", color: 0x007AFF), kind: .planned([
             "Экспорт и импорт строк Венграм в JSON"
+        ])),
+
+        // Свои разделы Венграм (нет в оригинальном моде).
+        VGSection(id: "swipe", title: "Жесты и свайпы", subtitle: "Быстрые действия на свайпе в чате", icon: VGIcon(symbol: "hand.draw.fill", color: 0xFF9500), kind: .planned([
+            "Назначить действия на свайп по чату: архив, закрепить, беззвучно, прочитать",
+            "Свайп по сообщению: ответить, сохранить, перевести",
+            "Двойной тап по сообщению — своё действие"
+        ])),
+        VGSection(id: "vault", title: "Инкогнито-папка", subtitle: "Скрытые чаты под паролем", icon: VGIcon(symbol: "lock.square.stack.fill", color: 0x1C1C1E), kind: .planned([
+            "Прятать выбранные чаты в отдельную папку",
+            "Вход по паролю или Face ID",
+            "Папка не видна в общем списке чатов"
+        ])),
+        VGSection(id: "autoclean", title: "Авто-очистка", subtitle: "Кэш и медиа по расписанию", icon: VGIcon(symbol: "trash.circle.fill", color: 0x34C759), kind: .planned([
+            "Очищать кэш каждый день или неделю",
+            "Удалять скачанное медиа старше N дней",
+            "Лимит на размер кэша"
+        ])),
+        VGSection(id: "selfdestruct", title: "Самоуничтожение", subtitle: "Таймер для своих сообщений", icon: VGIcon(symbol: "timer", color: 0xFF3B30), kind: .planned([
+            "Удалять свои отправленные сообщения через заданное время",
+            "Отдельный таймер для выбранных чатов"
+        ])),
+        VGSection(id: "notes", title: "Заметки к чатам", subtitle: "Личные пометки на контактах", icon: VGIcon(symbol: "note.text", color: 0xFFCC00), kind: .planned([
+            "Своя заметка на чате или контакте, видна только тебе",
+            "Цветные метки для чатов"
+        ])),
+        VGSection(id: "security", title: "Безопасность входа", subtitle: "Пароль и Face ID на приложение", icon: VGIcon(symbol: "faceid", color: 0x007AFF), kind: .planned([
+            "Код-пароль на запуск Венграм",
+            "Face ID на отдельные чаты",
+            "Скрывать текст сообщений в фоне"
+        ])),
+        VGSection(id: "backup", title: "Резервная копия настроек", subtitle: "Экспорт и импорт настроек Венграм", icon: VGIcon(symbol: "arrow.up.doc.fill", color: 0x5856D6), kind: .planned([
+            "Выгрузить все настройки Венграм в один файл",
+            "Перенести настройки на другое устройство",
+            "Сбросить все настройки"
+        ])),
+        VGSection(id: "stats", title: "Статистика", subtitle: "Локальная статистика использования", icon: VGIcon(symbol: "chart.bar.fill", color: 0x32ADE6), kind: .planned([
+            "Сколько сообщений отправлено и получено",
+            "Самые активные чаты",
+            "Всё считается на устройстве и никуда не уходит"
         ]))
     ]
 

@@ -234,7 +234,7 @@ public final class TelegramRootController: NavigationController, TelegramRootCon
             controllers.append(contactsController)
         }
         
-        if showCallsTab {
+        if showCallsTab && !VGSettings.shared.bool(.hideCallsTab) {
             controllers.append(callListController)
         }
         if showNewsTab {
@@ -291,7 +291,7 @@ public final class TelegramRootController: NavigationController, TelegramRootCon
         if !showNewsTab && !VGSettings.shared.bool(.hideContactsTab) {
             controllers.append(self.contactsController!)
         }
-        if showCallsTab {
+        if showCallsTab && !VGSettings.shared.bool(.hideCallsTab) {
             controllers.append(self.callListController!)
         }
         if showNewsTab, let newsController = self.newsController {
