@@ -100,6 +100,11 @@ jobs:
           echo "APP_VERSION=$APP_VERSION" >> "$GITHUB_ENV"
           echo "BUILD_NUMBER=$BUILD_NUMBER" >> "$GITHUB_ENV"
 
+          # Фейковые профили из репозитория Telegram просрочены: перевыпускаем их с новым сроком.
+          if command -v brew >/dev/null && [ -d "$(brew --prefix openssl@3 2>/dev/null)/bin" ]; then
+            export PATH="$(brew --prefix openssl@3)/bin:$PATH"
+          fi
+          python3 build-system/Make/RefreshFakeProfiles.py --path build-system/fake-codesigning
           python3 build-system/Make/ImportCertificates.py --path build-system/fake-codesigning/certs
           python3 -u build-system/Make/Make.py \
             --overrideXcodeVersion \
