@@ -16,6 +16,7 @@ swift_library(
         "//submodules/ItemListUI",
         "//submodules/PresentationDataUtils",
         "//submodules/AccountContext",
+        "//submodules/PromptUI",
     ],
     visibility = [
         "//visibility:public",

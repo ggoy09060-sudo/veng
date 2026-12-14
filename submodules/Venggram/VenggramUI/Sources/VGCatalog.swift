@@ -45,6 +45,8 @@ enum VGSectionKind {
     case about
     case search
     case allSettings
+    /// Локальные подарки: баланс, маркет, история.
+    case gifts
 }
 
 struct VGSection {
@@ -108,6 +110,7 @@ enum VGCatalog {
                 VGToggle(.ghostHideTyping, "«Печатает…»", subtitle: "И другие статусы: запись голосового, выбор фото", dependsOn: .ghostEnabled)
             ], footer: "Чаты, прочитанные в режиме призрака, останутся непрочитанными на других твоих устройствах. Если ответить в чате, собеседник, скорее всего, увидит прочтение.")
         ])),
+        VGSection(id: "gifts", title: "Подарки", subtitle: "Локальные копии, маркет, история", icon: VGIcon(symbol: "gift.fill", color: 0xAF52DE), kind: .gifts),
         VGSection(id: "privacy", title: "Конфиденциальность", subtitle: "Защита приложения и звонков", icon: VGIcon(symbol: "lock.fill", color: 0x007AFF), kind: .planned([
             "Подтверждение перед звонком",
             "Размытие приложения в переключателе приложений"

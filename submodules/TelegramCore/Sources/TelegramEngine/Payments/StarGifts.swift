@@ -2190,6 +2190,10 @@ private final class ProfileGiftsContextImpl {
     
     private var notificationsEnabled: Bool?
     
+    // Венграм: локальные подарки, которые показываются в своём профиле поверх серверных.
+    private var vgLocalGifts: [ProfileGiftsContext.State.StarGift] = []
+    private let vgLocalGiftsDisposable = MetaDisposable()
+    
     var _state: ProfileGiftsContext.State?
     private let stateValue = Promise<ProfileGiftsContext.State>()
     var state: Signal<ProfileGiftsContext.State, NoError> {
@@ -2218,6 +2222,16 @@ private final class ProfileGiftsContextImpl {
             guard let self, self.account === update.account, self.peerId == update.peerId else { return }
             self.updateUniqueGiftLocally(reference: update.reference, gift: update.gift, confirmed: true)
         }))
+        if peerId == account.peerId && collectionId == nil {
+            self.vgLocalGiftsDisposable.set((VGLocalGiftStore.shared.updates(accountPeerId: account.peerId)
+            |> deliverOn(self.queue)).start(next: { [weak self] snapshot in
+                guard let self else {
+                    return
+                }
+                self.vgLocalGifts = snapshot.orderedGifts.map { $0.profileGift }
+                self.pushState()
+            }))
+        }
         self.loadMore()
     }
     
@@ -2226,6 +2240,7 @@ private final class ProfileGiftsContextImpl {
         self.cacheDisposable.dispose()
         self.actionDisposable.dispose()
         self.confirmedGiftUpdatesDisposable.dispose()
+        self.vgLocalGiftsDisposable.dispose()
     }
     
     func reload() {
@@ -2871,6 +2886,11 @@ private final class ProfileGiftsContextImpl {
         }.start())
     }
     
+    /// Венграм: улучшение локального подарка (см. `vgUpgradeLocalStarGift`).
+    func vgUpgradeLocalStarGift(localId: Int64) -> Signal<ProfileGiftsContext.State.StarGift, UpgradeStarGiftError> {
+        return TelegramCore.vgUpgradeLocalStarGift(account: self.account, localId: localId)
+    }
+    
     func upgradeStarGift(formId: Int64?, reference: StarGiftReference, keepOriginalInfo: Bool) -> Signal<ProfileGiftsContext.State.StarGift, UpgradeStarGiftError> {
         return Signal { [weak self] subscriber in
             guard let self else {
@@ -3064,14 +3084,28 @@ private final class ProfileGiftsContextImpl {
     private func pushState() {
         let useMainData = (self.filter == .All && self.sorting == .date) || self.filteredCount == nil
         
-        let effectiveGifts = useMainData ? self.gifts : self.filteredGifts
-        let effectiveCount = useMainData ? self.count : self.filteredCount
+        var effectiveGifts = useMainData ? self.gifts : self.filteredGifts
+        var effectiveCount = useMainData ? self.count : self.filteredCount
         let effectiveDataState = useMainData ? self.dataState : self.filteredDataState
+        
+        // Венграм: локальные подарки идут после закреплённых серверных. Они не попадают в `self.gifts`, поэтому
+        // серверные действия (закрепить, переставить, кэш профиля) их не видят.
+        var allGifts = self.gifts
+        if !self.vgLocalGifts.isEmpty {
+            allGifts = vgMergeLocalGifts(self.vgLocalGifts, into: self.gifts)
+            let filteredLocal = self.vgLocalGifts.filter { vgLocalGiftMatches($0, filter: self.filter) }
+            effectiveGifts = vgMergeLocalGifts(filteredLocal, into: effectiveGifts)
+            if let count = effectiveCount {
+                effectiveCount = count + Int32(filteredLocal.count)
+            } else if effectiveDataState != .loading {
+                effectiveCount = Int32(filteredLocal.count)
+            }
+        }
         
         let state = ProfileGiftsContext.State(
             filter: self.filter,
             sorting: self.sorting,
-            gifts: self.gifts,
+            gifts: allGifts,
             filteredGifts: effectiveGifts,
             count: effectiveCount,
             dataState: effectiveDataState,
@@ -3457,6 +3491,8 @@ public final class ProfileGiftsContext {
     
     public let peerId: EnginePeer.Id
     public let collectionId: Int32?
+    /// Венграм: чей локальный инвентарь. Действия с локальными подарками (ссылка `vglocal-…`) идут в него, а не на сервер.
+    private let vgAccountPeerId: EnginePeer.Id
     
     public init(
         account: Account,
@@ -3468,6 +3504,7 @@ public final class ProfileGiftsContext {
     ) {
         self.peerId = peerId
         self.collectionId = collectionId
+        self.vgAccountPeerId = account.peerId
         
         let queue = self.queue
         self.impl = QueueLocalObject(queue: queue, generate: {
@@ -3488,24 +3525,40 @@ public final class ProfileGiftsContext {
     }
     
     public func updateStarGiftAddedToProfile(reference: StarGiftReference, added: Bool) {
+        if let localId = reference.venggramLocalId {
+            VGLocalGiftStore.shared.setSavedToProfile(accountPeerId: self.vgAccountPeerId, localId: localId, saved: added)
+            return
+        }
         self.impl.with { impl in
             impl.updateStarGiftAddedToProfile(reference: reference, added: added)
         }
     }
     
     public func updateStarGiftPinnedToTop(reference: StarGiftReference, pinnedToTop: Bool) {
+        if let localId = reference.venggramLocalId {
+            VGLocalGiftStore.shared.setPinned(accountPeerId: self.vgAccountPeerId, localId: localId, pinned: pinnedToTop)
+            return
+        }
         self.impl.with { impl in
             impl.updateStarGiftPinnedToTop(reference: reference, pinnedToTop: pinnedToTop)
         }
     }
     
     public func updatePinnedToTopStarGifts(references: [StarGiftReference]) {
+        let localIds = references.compactMap { $0.venggramLocalId }
+        let serverReferences = references.filter { !$0.isVenggramLocal }
+        if !localIds.isEmpty || VGLocalGiftStore.shared.snapshot(accountPeerId: self.vgAccountPeerId).gifts.contains(where: { $0.pinnedToTop }) {
+            VGLocalGiftStore.shared.setPinnedOrder(accountPeerId: self.vgAccountPeerId, localIds: localIds)
+        }
         self.impl.with { impl in
-            impl.updatePinnedToTopStarGifts(references: references)
+            impl.updatePinnedToTopStarGifts(references: serverReferences)
         }
     }
     
     public func dropOriginalDetails(reference: StarGiftReference) -> Signal<Never, DropStarGiftOriginalDetailsError> {
+        if reference.isVenggramLocal {
+            return .complete()
+        }
         return Signal { subscriber in
             let disposable = MetaDisposable()
             self.impl.with { impl in
@@ -3520,12 +3573,20 @@ public final class ProfileGiftsContext {
     }
     
     public func convertStarGift(reference: StarGiftReference) {
+        if let localId = reference.venggramLocalId {
+            VGLocalGiftStore.shared.convert(accountPeerId: self.vgAccountPeerId, localId: localId)
+            return
+        }
         self.impl.with { impl in
             impl.convertStarGift(reference: reference)
         }
     }
     
     public func deleteStarGift(reference: StarGiftReference) {
+        if let localId = reference.venggramLocalId {
+            VGLocalGiftStore.shared.remove(accountPeerId: self.vgAccountPeerId, localId: localId)
+            return
+        }
         self.impl.with { impl in
             impl.deleteStarGift(reference: reference)
         }
@@ -3558,18 +3619,30 @@ public final class ProfileGiftsContext {
     }
     
     public func removeStarGifts(references: [StarGiftReference]) {
+        // Локальные подарки убирает само хранилище; сюда они попадают после передачи или удаления.
+        let serverReferences = references.filter { !$0.isVenggramLocal }
         self.impl.with { impl in
-            impl.removeStarGifts(references: references)
+            impl.removeStarGifts(references: serverReferences)
         }
     }
     
     public func reorderStarGifts(references: [StarGiftReference]) {
+        let localIds = references.compactMap { $0.venggramLocalId }
+        if !localIds.isEmpty {
+            let pinnedIds = Set(VGLocalGiftStore.shared.snapshot(accountPeerId: self.vgAccountPeerId).gifts.filter { $0.pinnedToTop }.map { $0.localId })
+            VGLocalGiftStore.shared.setPinnedOrder(accountPeerId: self.vgAccountPeerId, localIds: localIds.filter { pinnedIds.contains($0) })
+        }
+        let serverReferences = references.filter { !$0.isVenggramLocal }
         self.impl.with { impl in
-            impl.reorderStarGifts(references: references)
+            impl.reorderStarGifts(references: serverReferences)
         }
     }
 
     public func transferStarGift(prepaid: Bool, reference: StarGiftReference, peerId: EnginePeer.Id) -> Signal<Never, TransferStarGiftError> {
+        if let localId = reference.venggramLocalId {
+            VGLocalGiftStore.shared.transfer(accountPeerId: self.vgAccountPeerId, localId: localId, toPeerId: peerId, toPeerTitle: nil)
+            return .complete()
+        }
         return Signal { subscriber in
             let disposable = MetaDisposable()
             self.impl.with { impl in
@@ -3584,6 +3657,10 @@ public final class ProfileGiftsContext {
     }
 
     public func withdrawStarGift(reference: StarGiftReference, keepOnProfile: Bool, password: String?) -> Signal<Never, WithdrawStarGiftError> {
+        if reference.isVenggramLocal {
+            // Локальную копию нельзя вывести в блокчейн.
+            return .fail(.generic)
+        }
         return Signal { subscriber in
             let disposable = MetaDisposable()
             self.impl.with { impl in
@@ -3598,6 +3675,21 @@ public final class ProfileGiftsContext {
     }
 
     public func upgradeStarGift(formId: Int64?, reference: StarGiftReference, keepOriginalInfo: Bool) -> Signal<ProfileGiftsContext.State.StarGift, UpgradeStarGiftError> {
+        if let localId = reference.venggramLocalId {
+            return Signal { subscriber in
+                let disposable = MetaDisposable()
+                self.impl.with { impl in
+                    disposable.set(impl.vgUpgradeLocalStarGift(localId: localId).start(next: { value in
+                        subscriber.putNext(value)
+                    }, error: { error in
+                        subscriber.putError(error)
+                    }, completed: {
+                        subscriber.putCompletion()
+                    }))
+                }
+                return disposable
+            }
+        }
         return Signal { subscriber in
             let disposable = MetaDisposable()
             self.impl.with { impl in
@@ -3616,6 +3708,10 @@ public final class ProfileGiftsContext {
     /// Replaces a gift in the profile. A confirmed update also reconciles other open contexts for the profile,
     /// its profile cache, and in-flight responses that predate the update.
     public func updateUniqueGiftLocally(reference: StarGiftReference, gift: StarGift.UniqueGift, confirmed: Bool = false) {
+        if let localId = reference.venggramLocalId {
+            VGLocalGiftStore.shared.replaceUniqueGift(accountPeerId: self.vgAccountPeerId, localId: localId, gift: gift)
+            return
+        }
         self.impl.with { impl in
             if confirmed {
                 impl.confirmUniqueGiftLocally(reference: reference, gift: gift)
@@ -3626,6 +3722,10 @@ public final class ProfileGiftsContext {
     }
     
     public func updateStarGiftResellPrice(reference: StarGiftReference, price: CurrencyAmount?, id: Int64? = nil) -> Signal<Never, UpdateStarGiftPriceError> {
+        if let localId = reference.venggramLocalId {
+            VGLocalGiftStore.shared.setListing(accountPeerId: self.vgAccountPeerId, localId: localId, price: price.flatMap { VGLocalGiftPrice($0) })
+            return .complete()
+        }
         return Signal { subscriber in
             let disposable = MetaDisposable()
             self.impl.with { impl in
