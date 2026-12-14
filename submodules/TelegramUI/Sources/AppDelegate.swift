@@ -2,6 +2,7 @@ import UIKit
 import SwiftSignalKit
 import Display
 import TelegramCore
+import VenggramCore
 import UserNotifications
 import Intents
 import Postbox
@@ -230,6 +231,8 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
 
 @objc(AppDelegate) class AppDelegate: UIResponder, UIApplicationDelegate, PKPushRegistryDelegate, UNUserNotificationCenterDelegate, URLSessionDelegate, URLSessionTaskDelegate {
     @objc var window: UIWindow?
+    // Венграм: размытая заставка в переключателе приложений (Настройки ▸ Венграм ▸ Конфиденциальность).
+    private var vgPrivacyCover: UIView?
     var nativeWindow: (UIWindow & WindowHost)?
     var mainWindow: Window1!
     private var statusBarHost: ApplicationStatusBarHost?
@@ -2166,6 +2169,33 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
             }
             return true
         })
+
+        self.vgShowPrivacyCoverIfNeeded()
+    }
+
+    // Венграм: показать/убрать размытую заставку поверх окна, пока приложение не активно.
+    private func vgShowPrivacyCoverIfNeeded() {
+        guard VGSettings.shared.blursInAppSwitcher, self.vgPrivacyCover == nil, let window = self.window else {
+            return
+        }
+        let cover = UIVisualEffectView(effect: UIBlurEffect(style: .systemThickMaterial))
+        cover.frame = window.bounds
+        cover.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        cover.isUserInteractionEnabled = false
+        window.addSubview(cover)
+        self.vgPrivacyCover = cover
+    }
+
+    private func vgHidePrivacyCover() {
+        guard let cover = self.vgPrivacyCover else {
+            return
+        }
+        self.vgPrivacyCover = nil
+        UIView.animate(withDuration: 0.2, animations: {
+            cover.alpha = 0.0
+        }, completion: { _ in
+            cover.removeFromSuperview()
+        })
     }
 
     func handleDidEnterBackground() {
@@ -2251,6 +2281,7 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
     }
 
     func handleDidBecomeActive() {
+        self.vgHidePrivacyCover()
         self.isInForegroundValue = true
         self.isInForegroundPromise.set(true)
         self.isActiveValue = true

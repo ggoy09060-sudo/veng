@@ -47,6 +47,8 @@ enum VGSectionKind {
     case allSettings
     /// Локальные подарки: баланс, маркет, история.
     case gifts
+    /// Резервная копия настроек: экспорт, импорт, сброс.
+    case backup
 }
 
 struct VGSection {
@@ -115,9 +117,10 @@ enum VGCatalog {
             ], footer: "Чаты, прочитанные в режиме призрака, останутся непрочитанными на других твоих устройствах. Если ответить в чате, собеседник, скорее всего, увидит прочтение.")
         ])),
         VGSection(id: "gifts", title: "Подарки", subtitle: "Локальные копии, маркет, история", icon: VGIcon(symbol: "gift.fill", color: 0xAF52DE), kind: .gifts),
-        VGSection(id: "privacy", title: "Конфиденциальность", subtitle: "Защита приложения и звонков", icon: VGIcon(symbol: "lock.fill", color: 0x007AFF), kind: .planned([
-            "Подтверждение перед звонком",
-            "Размытие приложения в переключателе приложений"
+        VGSection(id: "privacy", title: "Конфиденциальность", subtitle: "Защита приложения и звонков", icon: VGIcon(symbol: "lock.fill", color: 0x007AFF), kind: .options([
+            VGGroup(header: "Переключатель приложений", toggles: [
+                VGToggle(.privacyAppSwitcherBlur, "Размывать приложение", subtitle: "Скрывает содержимое, когда приложение уходит в фон")
+            ], footer: "Когда ты сворачиваешь приложение, в переключателе приложений вместо чатов будет размытая заставка. Подтверждение перед звонком — скоро.")
         ])),
         VGSection(id: "info", title: "Информация", subtitle: "ID, дата-центр, регистрация", icon: VGIcon(symbol: "info.circle.fill", color: 0x007AFF), kind: .options([
             VGGroup(header: "В профиле", toggles: [
@@ -221,11 +224,7 @@ enum VGCatalog {
             "Face ID на отдельные чаты",
             "Скрывать текст сообщений в фоне"
         ])),
-        VGSection(id: "backup", title: "Резервная копия настроек", subtitle: "Экспорт и импорт настроек Венграм", icon: VGIcon(symbol: "arrow.up.doc.fill", color: 0x5856D6), kind: .planned([
-            "Выгрузить все настройки Венграм в один файл",
-            "Перенести настройки на другое устройство",
-            "Сбросить все настройки"
-        ])),
+        VGSection(id: "backup", title: "Резервная копия настроек", subtitle: "Экспорт и импорт настроек Венграм", icon: VGIcon(symbol: "arrow.up.doc.fill", color: 0x5856D6), kind: .backup),
         VGSection(id: "stats", title: "Статистика", subtitle: "Локальная статистика использования", icon: VGIcon(symbol: "chart.bar.fill", color: 0x32ADE6), kind: .planned([
             "Сколько сообщений отправлено и получено",
             "Самые активные чаты",

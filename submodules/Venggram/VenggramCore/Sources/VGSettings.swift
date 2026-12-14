@@ -28,6 +28,9 @@ public enum VGKey: String, CaseIterable {
     // Вкладки
     case hideContactsTab
 
+    // Конфиденциальность
+    case privacyAppSwitcherBlur
+
     public var defaultValue: Bool {
         switch self {
         case .ghostHideOnline, .ghostHideRead, .ghostHideTyping:
@@ -82,6 +85,64 @@ public final class VGSettings {
             result[key] = self.bool(key)
         }
         return result
+    }
+
+    // MARK: - Резервная копия настроек
+
+    /// Все переключатели Венграм в виде JSON, для экспорта. Только настройки Венграм, никаких данных аккаунта.
+    public func exportJSON() -> String {
+        var values: [String: Bool] = [:]
+        for key in VGKey.allCases {
+            values[key.rawValue] = self.bool(key)
+        }
+        let payload: [String: Any] = ["venggramSettings": 1, "values": values]
+        guard let data = try? JSONSerialization.data(withJSONObject: payload, options: [.prettyPrinted, .sortedKeys]),
+              let string = String(data: data, encoding: .utf8) else {
+            return "{}"
+        }
+        return string
+    }
+
+    /// Применяет настройки из JSON, созданного `exportJSON`. Возвращает число применённых переключателей или nil, если
+    /// это не похоже на резервную копию Венграм. Неизвестные ключи игнорируются.
+    @discardableResult
+    public func importJSON(_ json: String) -> Int? {
+        guard let data = json.data(using: .utf8),
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let values = object["values"] as? [String: Any] else {
+            return nil
+        }
+        var applied = 0
+        for (rawKey, rawValue) in values {
+            guard let key = VGKey(rawValue: rawKey), let value = rawValue as? Bool else {
+                continue
+            }
+            self.set(key, value)
+            applied += 1
+        }
+        return applied
+    }
+
+    /// Возвращает все переключатели Венграм к значениям по умолчанию.
+    public func resetAll() {
+        for key in VGKey.allCases {
+            self.defaults.removeObject(forKey: self.prefix + key.rawValue)
+        }
+        let post = {
+            NotificationCenter.default.post(name: VGSettings.didChangeNotification, object: nil)
+        }
+        if Thread.isMainThread {
+            post()
+        } else {
+            DispatchQueue.main.async(execute: post)
+        }
+    }
+
+    // MARK: - Конфиденциальность
+
+    /// Закрывать содержимое приложения размытием, когда оно уходит в переключатель приложений.
+    public var blursInAppSwitcher: Bool {
+        return self.bool(.privacyAppSwitcherBlur)
     }
 
     // MARK: - Effective values, read by the features themselves

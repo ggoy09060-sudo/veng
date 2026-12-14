@@ -324,6 +324,8 @@ func venggramSectionController(context: AccountContext, sectionId: String) -> Vi
         })
     case .gifts:
         return vgGiftsHubController(context: context)
+    case .backup:
+        return vgBackupController(context: context)
     case .allSettings:
         return vgListController(context: context, title: section.title, buildEntries: { values, _ in
             var builder = VGEntryBuilder()
