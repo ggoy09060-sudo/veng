@@ -1625,7 +1625,10 @@ public func peerInfoScreenData(
                 if isMyProfile {
                     availablePanes?.insert(.stories, at: 0)
                     if availablePanes != nil, profileGiftsContext != nil, let cachedData = peerView.cachedData as? CachedUserData {
+                        // Венграм: вкладка «Подарки» нужна и тогда, когда в профиле только локальные копии.
                         if let starGiftsCount = cachedData.starGiftsCount, starGiftsCount > 0 {
+                            availablePanes?.insert(.gifts, at: 1)
+                        } else if VGLocalGiftStore.shared.hasGifts(accountPeerId: context.account.peerId) {
                             availablePanes?.insert(.gifts, at: 1)
                         }
                     }

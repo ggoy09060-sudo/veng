@@ -43,6 +43,7 @@ import ChatMessagePaymentAlertController
 import TableComponent
 import PeerTableCellComponent
 import AvatarComponent
+import VenggramUI
 import GlassControls
 import GlassBarButtonComponent
 import GlassBackgroundComponent
@@ -414,6 +415,18 @@ private final class GiftViewSheetContent: CombinedComponent {
         var revealedNumberDigits: Int = 0
         
         private let getController: () -> ViewController?
+        
+        // Венграм: доступ для локальных подарков (VGGiftViewLocalActions.swift).
+        var vgContext: AccountContext {
+            return self.context
+        }
+        var vgController: ViewController? {
+            return self.getController()
+        }
+        func vgSetSubject(_ subject: GiftViewScreen.Subject) {
+            self.subject = subject
+            self.updated(transition: .spring(duration: 0.3))
+        }
         
         private var disposable: Disposable?
         var initialized = false
@@ -2495,17 +2508,34 @@ private final class GiftViewSheetContent: CombinedComponent {
             
             let presentationData = self.context.sharedContext.currentPresentationData.with { $0 }
             
+            // Венграм: у локальной копии своё меню, ни одно нативное действие с сервером ей не нужно.
+            if self.vgIsLocal {
+                let items = self.vgLocalMenuItems()
+                if !items.isEmpty {
+                    let contextController = makeContextController(presentationData: presentationData, source: .reference(GiftViewContextReferenceContentSource(controller: controller, sourceView: sourceView)), items: .single(ContextController.Items(content: .list(items))), gesture: nil)
+                    controller.presentInGlobalOverlay(contextController)
+                }
+                return
+            }
+            
             guard case let .unique(gift) = arguments.gift else {
+                var items: [ContextMenuItem] = []
                 if self.canDeleteGift {
-                    let items: [ContextMenuItem] = [
-                        .action(ContextMenuActionItem(text: presentationData.strings.Gift_View_Context_Delete, textColor: .destructive, icon: { theme in
-                            return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Delete"), color: theme.contextMenu.destructiveColor)
-                        }, action: { [weak self] c, _ in
-                            c?.dismiss(completion: nil)
-                            
-                            self?.deleteGift()
-                        }))
-                    ]
+                    items.append(.action(ContextMenuActionItem(text: presentationData.strings.Gift_View_Context_Delete, textColor: .destructive, icon: { theme in
+                        return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Delete"), color: theme.contextMenu.destructiveColor)
+                    }, action: { [weak self] c, _ in
+                        c?.dismiss(completion: nil)
+                        
+                        self?.deleteGift()
+                    })))
+                }
+                // Венграм: «Скопировать себе» и «Купить подарок».
+                var vgItems = self.vgCopyMenuItems()
+                if items.isEmpty, case .separator? = vgItems.first {
+                    vgItems.removeFirst()
+                }
+                items.append(contentsOf: vgItems)
+                if !items.isEmpty {
                     let contextController = makeContextController(presentationData: presentationData, source: .reference(GiftViewContextReferenceContentSource(controller: controller, sourceView: sourceView)), items: .single(ContextController.Items(content: .list(items))), gesture: nil)
                     controller.presentInGlobalOverlay(contextController)
                 }
@@ -2668,6 +2698,9 @@ private final class GiftViewSheetContent: CombinedComponent {
                         })
                     })))
                 }
+                
+                // Венграм: «Скопировать себе» и «Купить подарок».
+                items.append(contentsOf: self.vgCopyMenuItems())
                 
                 let contextController = makeContextController(presentationData: presentationData, source: .reference(GiftViewContextReferenceContentSource(controller: controller, sourceView: sourceView)), items: .single(ContextController.Items(content: .list(items))), gesture: nil)
                 controller.presentInGlobalOverlay(contextController)
@@ -3055,7 +3088,13 @@ private final class GiftViewSheetContent: CombinedComponent {
                 controller.showBalance = false
                 
                 let upgradeGiftImpl: ((Int64?, Bool) -> Signal<ProfileGiftsContext.State.StarGift, UpgradeStarGiftError>)
-                if let upgradeGift = controller.upgradeGift {
+                if let localId = arguments.reference?.venggramLocalId {
+                    // Венграм: локальная копия улучшается локально, даже если экран открыт не из профиля.
+                    let account = self.context.account
+                    upgradeGiftImpl = { _, _ in
+                        return vgUpgradeLocalStarGift(account: account, localId: localId)
+                    }
+                } else if let upgradeGift = controller.upgradeGift {
                     guard let reference = arguments.reference else {
                         return
                     }
@@ -6347,6 +6386,40 @@ private final class GiftViewSheetContent: CombinedComponent {
                             }
                         })
                 buttonTransition = .spring(duration: 0.2)
+            } else if state.vgIsLocal {
+                // Венграм: у локальной копии только локальные действия. Обычный подарок можно улучшить (нативная анимация,
+                // без оплаты), остальное — в меню «…».
+                var isGenericLocal = false
+                if case .generic = subject.arguments?.gift {
+                    isGenericLocal = true
+                }
+                if isGenericLocal {
+                    buttonComponent = ButtonComponent(
+                        background: buttonBackground.withIsShimmering(true),
+                        content: AnyComponentWithIdentity(
+                            id: AnyHashable("vgUpgrade"),
+                            component: AnyComponent(MultilineTextComponent(text: .plain(NSAttributedString(string: "Улучшить подарок", font: Font.semibold(17.0), textColor: theme.list.itemCheckColors.foregroundColor, paragraphAlignment: .center))))
+                        ),
+                        isEnabled: true,
+                        displaysProgress: state.inProgress,
+                        action: { [weak state] in
+                            state?.requestUpgradePreview()
+                        }
+                    )
+                } else {
+                    buttonComponent = ButtonComponent(
+                        background: buttonBackground,
+                        content: AnyComponentWithIdentity(
+                            id: AnyHashable("ok"),
+                            component: AnyComponent(MultilineTextComponent(text: .plain(NSAttributedString(string: strings.Common_OK, font: Font.semibold(17.0), textColor: theme.list.itemCheckColors.foregroundColor, paragraphAlignment: .center))))
+                        ),
+                        isEnabled: true,
+                        displaysProgress: state.inProgress,
+                        action: { [weak state] in
+                            state?.dismiss(animated: true)
+                        }
+                    )
+                }
             } else if upgraded, let arguments = subject.arguments, let upgradeMessageIdId = arguments.upgradeMessageId, let originalMessageId = arguments.messageId, !arguments.upgradeSeparate {
                 var delay = false
                 var peerId: EnginePeer.Id = originalMessageId.peerId
@@ -6621,7 +6694,7 @@ private final class GiftViewSheetContent: CombinedComponent {
                     }
                 ))
             }
-            if uniqueGift == nil && !showUpgradePreview && state.canDeleteGift {
+            if uniqueGift == nil && !showUpgradePreview && (state.canDeleteGift || state.vgNeedsMoreButton) {
                 rightControlItems.append(GlassControlGroupComponent.Item(
                     id: AnyHashable("more"),
                     content: .animation("anim_morewide"),
@@ -8250,4 +8323,403 @@ private func uniqueGiftSellerName(_ gift: StarGift.UniqueGift, peerMap: [EngineP
     default:
         return ""
     }
+}
+
+// MARK: - Венграм: локальные подарки
+// Венграм: локальные подарки на нативном экране подарка.
+//
+// В меню «…» любого не локального подарка (в своём или чужом профиле, в сообщении, по ссылке) добавляются
+// «Скопировать себе» и «Купить подарок». У локальной копии меню своё: передать, скопировать, улучшить, маркет, история,
+// удалить. Все эти действия меняют только `VGLocalGiftStore`; оригинал и сервер Telegram не трогаются.
+
+extension GiftViewSheetContent.State {
+    var vgLocalId: Int64? {
+        return self.subject.arguments?.reference?.venggramLocalId
+    }
+
+    var vgIsLocal: Bool {
+        return self.vgLocalId != nil
+    }
+
+    /// Кнопка «…» нужна обычному подарку, даже если нативное меню у него пустое: в нём будет «Скопировать себе».
+    var vgNeedsMoreButton: Bool {
+        return self.vgIsLocal || self.vgCopyableGift != nil
+    }
+
+    /// Подарок, который можно скопировать себе: всё, кроме локальных копий и превью.
+    var vgCopyableGift: ProfileGiftsContext.State.StarGift? {
+        switch self.subject {
+        case let .profileGift(_, gift):
+            return gift.isVenggramLocal ? nil : gift
+        case let .uniqueGift(gift, _):
+            return vgWrapGift(.unique(gift))
+        case .message:
+            guard let arguments = self.subject.arguments else {
+                return nil
+            }
+            return vgWrapGift(arguments.gift)
+        default:
+            return nil
+        }
+    }
+
+    /// Чей это подарок: для подписи копии и истории.
+    var vgSourcePeerId: EnginePeer.Id? {
+        switch self.subject {
+        case let .profileGift(peerId, _):
+            return peerId
+        case let .uniqueGift(gift, recipientPeerId):
+            return gift.owner?.peerId ?? recipientPeerId
+        case .message:
+            return self.subject.arguments?.peerId
+        default:
+            return nil
+        }
+    }
+
+    // MARK: - Пункты меню
+
+    /// «Скопировать себе» и «Купить подарок» для меню «…» обычного подарка.
+    func vgCopyMenuItems() -> [ContextMenuItem] {
+        guard self.vgCopyableGift != nil else {
+            return []
+        }
+        var items: [ContextMenuItem] = []
+        items.append(.separator)
+        items.append(.action(ContextMenuActionItem(text: "Скопировать себе", icon: { theme in
+            return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Copy"), color: theme.contextMenu.primaryColor)
+        }, action: { [weak self] c, _ in
+            c?.dismiss(completion: nil)
+            self?.vgCopyToSelf()
+        })))
+        items.append(.action(ContextMenuActionItem(text: "Купить подарок", textLayout: .secondLineWithValue("за демо-звёзды или TON"), icon: { theme in
+            return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Gift"), color: theme.contextMenu.primaryColor)
+        }, action: { [weak self] c, _ in
+            c?.dismiss(completion: nil)
+            self?.vgBuyGift()
+        })))
+        return items
+    }
+
+    /// Меню «…» локальной копии.
+    func vgLocalMenuItems() -> [ContextMenuItem] {
+        guard let localId = self.vgLocalId else {
+            return []
+        }
+        let snapshot = VGLocalGiftStore.shared.snapshot(accountPeerId: self.vgContext.account.peerId)
+        guard let localGift = snapshot.gift(localId: localId) else {
+            return []
+        }
+
+        var items: [ContextMenuItem] = []
+        items.append(.action(ContextMenuActionItem(text: "Передать подарок", icon: { theme in
+            return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Replace"), color: theme.contextMenu.primaryColor)
+        }, action: { [weak self] c, _ in
+            c?.dismiss(completion: nil)
+            self?.vgTransferGift()
+        })))
+        items.append(.action(ContextMenuActionItem(text: "Скопировать подарок", icon: { theme in
+            return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Copy"), color: theme.contextMenu.primaryColor)
+        }, action: { [weak self] c, _ in
+            c?.dismiss(completion: nil)
+            self?.vgDuplicateGift()
+        })))
+        if case .generic = localGift.gift {
+            items.append(.action(ContextMenuActionItem(text: "Улучшить подарок", icon: { theme in
+                return generateTintedImage(image: UIImage(bundleImageName: "Premium/GiftUpgrade"), color: theme.contextMenu.primaryColor)
+            }, action: { [weak self] c, _ in
+                c?.dismiss(completion: nil)
+                self?.requestUpgradePreview()
+            })))
+        }
+        if localGift.listing != nil {
+            items.append(.action(ContextMenuActionItem(text: "Изменить цену", textLayout: .secondLineWithValue(localGift.listing?.displayString ?? ""), icon: { theme in
+                return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/PriceTag"), color: theme.contextMenu.primaryColor)
+            }, action: { [weak self] c, _ in
+                c?.dismiss(completion: nil)
+                self?.vgListOnMarket()
+            })))
+            items.append(.action(ContextMenuActionItem(text: "Снять с маркета", icon: { theme in
+                return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Unpin"), color: theme.contextMenu.primaryColor)
+            }, action: { [weak self] c, _ in
+                c?.dismiss(completion: nil)
+                self?.vgUnlist()
+            })))
+        } else {
+            items.append(.action(ContextMenuActionItem(text: "Выставить на маркет", icon: { theme in
+                return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/PriceTag"), color: theme.contextMenu.primaryColor)
+            }, action: { [weak self] c, _ in
+                c?.dismiss(completion: nil)
+                self?.vgListOnMarket()
+            })))
+        }
+        items.append(.action(ContextMenuActionItem(text: localGift.pinnedToTop ? "Открепить" : "Закрепить", icon: { theme in
+            return generateTintedImage(image: UIImage(bundleImageName: localGift.pinnedToTop ? "Chat/Context Menu/Unpin" : "Chat/Context Menu/Pin"), color: theme.contextMenu.primaryColor)
+        }, action: { [weak self] c, _ in
+            c?.dismiss(completion: nil)
+            guard let self else {
+                return
+            }
+            VGLocalGiftStore.shared.setPinned(accountPeerId: self.vgContext.account.peerId, localId: localId, pinned: !localGift.pinnedToTop)
+            self.vgReloadSubject()
+        })))
+        items.append(.action(ContextMenuActionItem(text: localGift.savedToProfile ? "Скрыть из профиля" : "Показать в профиле", icon: { theme in
+            return generateTintedImage(image: UIImage(bundleImageName: localGift.savedToProfile ? "Peer Info/HideIcon" : "Peer Info/ShowIcon"), color: theme.contextMenu.primaryColor)
+        }, action: { [weak self] c, _ in
+            c?.dismiss(completion: nil)
+            guard let self else {
+                return
+            }
+            VGLocalGiftStore.shared.setSavedToProfile(accountPeerId: self.vgContext.account.peerId, localId: localId, saved: !localGift.savedToProfile)
+            self.vgReloadSubject()
+        })))
+
+        items.append(.separator)
+        items.append(.action(ContextMenuActionItem(text: "История подарков", icon: { theme in
+            return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Time"), color: theme.contextMenu.primaryColor)
+        }, action: { [weak self] c, _ in
+            c?.dismiss(completion: nil)
+            guard let self else {
+                return
+            }
+            self.vgPush(vgGiftHistoryController(context: self.vgContext))
+        })))
+        items.append(.action(ContextMenuActionItem(text: "Маркет", icon: { theme in
+            return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Gift"), color: theme.contextMenu.primaryColor)
+        }, action: { [weak self] c, _ in
+            c?.dismiss(completion: nil)
+            guard let self else {
+                return
+            }
+            self.vgPush(vgGiftMarketController(context: self.vgContext))
+        })))
+
+        items.append(.separator)
+        items.append(.action(ContextMenuActionItem(text: "Удалить подарок", textColor: .destructive, icon: { theme in
+            return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Delete"), color: theme.contextMenu.destructiveColor)
+        }, action: { [weak self] c, _ in
+            c?.dismiss(completion: nil)
+            self?.vgDeleteGift()
+        })))
+        return items
+    }
+
+    // MARK: - Действия с чужим подарком
+
+    func vgCopyToSelf() {
+        guard let gift = self.vgCopyableGift else {
+            return
+        }
+        let context = self.vgContext
+        self.vgResolveSourcePeer { [weak self] sourcePeer in
+            guard let self else {
+                return
+            }
+            if VGLocalGiftStore.shared.copyToSelf(accountPeerId: context.account.peerId, gift: gift, sourcePeer: sourcePeer) != nil {
+                self.vgToast(title: "Скопирован себе", text: "Локальная копия появилась в твоём профиле. Оригинал не изменился.")
+            }
+        }
+    }
+
+    func vgBuyGift() {
+        guard let gift = self.vgCopyableGift, let controller = self.vgController else {
+            return
+        }
+        let context = self.vgContext
+        let presentationData = context.sharedContext.currentPresentationData.with { $0 }
+        let snapshot = VGLocalGiftStore.shared.snapshot(accountPeerId: context.account.peerId)
+        let starsPrice = vgSuggestedPrice(for: gift.gift, currency: .stars)
+        let tonPrice = vgSuggestedPrice(for: gift.gift, currency: .ton)
+
+        let buy: (VGLocalGiftPrice) -> Void = { [weak self] price in
+            guard let self else {
+                return
+            }
+            self.vgResolveSourcePeer { [weak self] sourcePeer in
+                guard let self else {
+                    return
+                }
+                switch VGLocalGiftStore.shared.buy(accountPeerId: context.account.peerId, gift: gift, sourcePeer: sourcePeer, price: price) {
+                case .success:
+                    self.vgToast(title: "Подарок куплен", text: "Списано \(price.displayString) демо-валюты. Копия в твоём профиле.")
+                case .failure(.insufficientFunds):
+                    let alert = textAlertController(context: context, title: "Не хватает демо-валюты", text: "Баланс можно сбросить в Настройки → Венграм → Подарки.", actions: [
+                        TextAlertAction(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})
+                    ])
+                    self.vgController?.present(alert, in: .window(.root))
+                case .failure:
+                    break
+                }
+            }
+        }
+
+        let actionSheet = ActionSheetController(presentationData: presentationData)
+        actionSheet.setItemGroups([
+            ActionSheetItemGroup(items: [
+                ActionSheetTextItem(title: "Покупка локальной копии за демо-валюту. Настоящие звёзды и TON не списываются, оригинал остаётся у владельца.\nБаланс: \(snapshot.starsBalance) ⭐️ · \(vgFormatNanotons(snapshot.tonBalance)) TON", parseMarkdown: false),
+                ActionSheetButtonItem(title: "За \(starsPrice.displayString)", action: { [weak actionSheet] in
+                    actionSheet?.dismissAnimated()
+                    buy(starsPrice)
+                }),
+                ActionSheetButtonItem(title: "За \(tonPrice.displayString)", action: { [weak actionSheet] in
+                    actionSheet?.dismissAnimated()
+                    buy(tonPrice)
+                })
+            ]),
+            ActionSheetItemGroup(items: [
+                ActionSheetButtonItem(title: presentationData.strings.Common_Cancel, color: .accent, font: .bold, action: { [weak actionSheet] in
+                    actionSheet?.dismissAnimated()
+                })
+            ])
+        ])
+        controller.present(actionSheet, in: .window(.root))
+    }
+
+    // MARK: - Действия с локальной копией
+
+    func vgTransferGift() {
+        guard let localId = self.vgLocalId, let controller = self.vgController else {
+            return
+        }
+        let context = self.vgContext
+        let presentationData = context.sharedContext.currentPresentationData.with { $0 }
+        let peerController = context.sharedContext.makePeerSelectionController(PeerSelectionControllerParams(context: context, filter: [.excludeRecent, .doNotSearchMessages, .excludeSecretChats], requestPeerType: [.user(.init(isBot: false, isPremium: nil))], hasContactSelector: false, hasCreation: false))
+        peerController.peerSelected = { [weak self, weak peerController] peer, _ in
+            let title = peer.compactDisplayTitle
+            let alert = textAlertController(context: context, title: "Передать подарок?", text: "Подарок уйдёт из твоего локального инвентаря, передача сохранится в истории. Это локальная копия: \(title) ничего не получит в Telegram.", actions: [
+                TextAlertAction(type: .genericAction, title: presentationData.strings.Common_Cancel, action: {}),
+                TextAlertAction(type: .defaultAction, title: "Передать", action: { [weak self, weak peerController] in
+                    VGLocalGiftStore.shared.transfer(accountPeerId: context.account.peerId, localId: localId, toPeerId: peer.id, toPeerTitle: peer.debugDisplayTitle)
+                    peerController?.dismiss()
+                    self?.vgToast(title: "Подарок передан", text: "Запись о передаче для \(title) — в «Истории подарков».")
+                    self?.dismiss(animated: true)
+                })
+            ])
+            peerController?.present(alert, in: .window(.root))
+        }
+        controller.push(peerController)
+    }
+
+    func vgDuplicateGift() {
+        guard let localId = self.vgLocalId else {
+            return
+        }
+        if VGLocalGiftStore.shared.duplicate(accountPeerId: self.vgContext.account.peerId, localId: localId) != nil {
+            self.vgToast(title: "Подарок скопирован", text: "Ещё один экземпляр в твоём профиле.")
+        }
+    }
+
+    func vgListOnMarket() {
+        guard let localId = self.vgLocalId, let controller = self.vgController else {
+            return
+        }
+        vgPresentListingFlow(context: self.vgContext, localId: localId, present: { [weak controller] c in
+            controller?.present(c, in: .window(.root))
+        }, completion: { [weak self] price in
+            self?.vgReloadSubject()
+            self?.vgToast(title: "Выставлен на маркет", text: "Цена \(price.displayString). Лоты — в Настройки → Венграм → Подарки → Маркет.")
+        })
+    }
+
+    func vgUnlist() {
+        guard let localId = self.vgLocalId else {
+            return
+        }
+        VGLocalGiftStore.shared.setListing(accountPeerId: self.vgContext.account.peerId, localId: localId, price: nil)
+        self.vgReloadSubject()
+        self.vgToast(title: nil, text: "Подарок снят с маркета.")
+    }
+
+    func vgDeleteGift() {
+        guard let localId = self.vgLocalId, let controller = self.vgController else {
+            return
+        }
+        let context = self.vgContext
+        let presentationData = context.sharedContext.currentPresentationData.with { $0 }
+        let alert = textAlertController(context: context, title: "Удалить подарок?", text: "Локальная копия исчезнет из профиля. Отменить нельзя.", actions: [
+            TextAlertAction(type: .genericAction, title: presentationData.strings.Common_Cancel, action: {}),
+            TextAlertAction(type: .destructiveAction, title: presentationData.strings.Common_Delete, action: { [weak self] in
+                VGLocalGiftStore.shared.remove(accountPeerId: context.account.peerId, localId: localId)
+                self?.dismiss(animated: true)
+            })
+        ])
+        controller.present(alert, in: .window(.root))
+    }
+
+    // MARK: - Вспомогательное
+
+    /// Перечитывает локальный подарок из хранилища, чтобы экран показал новое состояние (цена, закрепление).
+    func vgReloadSubject() {
+        guard let localId = self.vgLocalId, case let .profileGift(peerId, _) = self.subject else {
+            return
+        }
+        guard let localGift = VGLocalGiftStore.shared.snapshot(accountPeerId: self.vgContext.account.peerId).gift(localId: localId) else {
+            return
+        }
+        self.vgSetSubject(.profileGift(peerId, localGift.profileGift))
+    }
+
+    private func vgResolveSourcePeer(_ completion: @escaping (EnginePeer?) -> Void) {
+        guard let peerId = self.vgSourcePeerId else {
+            completion(nil)
+            return
+        }
+        if let peer = self.peerMap[peerId] {
+            completion(peer)
+            return
+        }
+        let _ = (self.vgContext.engine.data.get(TelegramEngine.EngineData.Item.Peer.Peer(id: peerId))
+        |> deliverOnMainQueue).start(next: { peer in
+            completion(peer)
+        })
+    }
+
+    private func vgPush(_ controller: ViewController) {
+        guard let current = self.vgController else {
+            return
+        }
+        if let navigationController = current.navigationController as? NavigationController {
+            navigationController.pushViewController(controller)
+            self.dismiss(animated: true)
+        } else {
+            current.push(controller)
+        }
+    }
+
+    private func vgToast(title: String?, text: String) {
+        guard let controller = self.vgController else {
+            return
+        }
+        let presentationData = self.vgContext.sharedContext.currentPresentationData.with { $0 }
+        controller.present(UndoOverlayController(presentationData: presentationData, content: .universal(animation: "anim_gift", scale: 0.066, colors: [:], title: title, text: text, customUndoText: nil, timeout: 4.0), elevatedLayout: false, animateInAsReplacement: false, action: { _ in return false }), in: .current)
+    }
+}
+
+/// Обёртка подарка из сообщения или по ссылке в вид профильного подарка — в таком виде его хранит локальный инвентарь.
+private func vgWrapGift(_ gift: StarGift) -> ProfileGiftsContext.State.StarGift {
+    return ProfileGiftsContext.State.StarGift(
+        gift: gift,
+        reference: nil,
+        fromPeer: nil,
+        date: Int32(Date().timeIntervalSince1970),
+        text: nil,
+        entities: nil,
+        nameHidden: true,
+        savedToProfile: true,
+        pinnedToTop: false,
+        convertStars: nil,
+        canUpgrade: false,
+        canExportDate: nil,
+        upgradeStars: nil,
+        transferStars: nil,
+        canTransferDate: nil,
+        canResaleDate: nil,
+        collectionIds: nil,
+        prepaidUpgradeHash: nil,
+        upgradeSeparate: false,
+        dropOriginalDetailsStars: nil,
+        number: nil,
+        isRefunded: false,
+        canCraftAt: nil
+    )
 }

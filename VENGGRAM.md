@@ -12,6 +12,7 @@
 | Информация | Показывает в профиле ID (по нажатию копируется) и дата-центр | `PeerInfoScreen/Sources/PeerInfoProfileItems.swift` |
 | Разделы меню | Скрывает в настройках Premium, Звёзды, Business, Подарок, Кошелёк, Помощь | `PeerInfoScreen/Sources/PeerInfoSettingsItems.swift` |
 | Вкладки | Скрывает вкладку «Контакты» (после перезапуска) | `TelegramUI/Sources/TelegramRootController.swift` |
+| Подарки | Локальные копии подарков: «Скопировать себе» в меню «…» чужого подарка, покупка за демо-звёзды/TON, передача, улучшение, локальный маркет, история. Только на устройстве, сервер и оригиналы не меняются | `TelegramCore/Sources/Venggram/VGLocalGifts.swift` (хранилище), `TelegramEngine/Payments/StarGifts.swift` (`ProfileGiftsContext`), `GiftViewScreen.swift` (меню «…»), `VenggramUI/Sources/VGGiftScreens.swift` (маркет, история) |
 | Поиск настроек, Все настройки, О Венграм | Служебные экраны | `submodules/Venggram/VenggramUI` |
 
 Остальные разделы пока показаны в меню с пометкой «скоро».

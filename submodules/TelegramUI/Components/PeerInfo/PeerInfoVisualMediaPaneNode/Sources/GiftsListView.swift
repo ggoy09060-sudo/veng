@@ -596,6 +596,23 @@ final class GiftsListView: UIView {
                     }
                 }
                 
+                // Венграм: локальная копия всегда подписана на плитке, а лот на локальном маркете показывает свою цену.
+                if let localId = product.reference?.venggramLocalId {
+                    let localGift = VGLocalGiftStore.shared.snapshot(accountPeerId: self.context.account.peerId).gift(localId: localId)
+                    if let listing = localGift?.listing {
+                        ribbonText = "маркет"
+                        ribbonFont = .larger
+                        ribbonColor = .green
+                        resellAmount = listing.currencyAmount
+                    } else {
+                        ribbonText = "копия"
+                        ribbonFont = .larger
+                        if case .generic = product.gift {
+                            ribbonColor = .blue
+                        }
+                    }
+                }
+                
                 let itemReferenceId = product.reference?.stringValue ?? ""
                 
                 var isAdded = false
