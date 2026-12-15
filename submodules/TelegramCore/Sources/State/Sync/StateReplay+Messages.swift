@@ -325,6 +325,14 @@ extension ReplayContext {
     }
     
     func applyDeleteMessagesWithGlobalIds(_ ids: [Int32]) {
+        // Венграм: удалённые собеседником сообщения остаются на устройстве с пометкой.
+        let vgKept = vgKeepDeletedMessages(transaction: transaction, ids: transaction.messageIdsForGlobalIds(ids))
+        let ids = vgKept.isEmpty ? ids : ids.filter { globalId in
+            !vgKept.contains(where: { $0.namespace == Namespaces.Message.Cloud && $0.id == globalId })
+        }
+        if ids.isEmpty {
+            return
+        }
         // An id that names no stored message names no chat: the counters that could count it are forgotten.
         let attributed = transaction.messageIdsForGlobalIds(ids).count
         var resourceIds: [MediaResourceId] = []
@@ -341,6 +349,12 @@ extension ReplayContext {
     }
     
     func applyDeleteMessages(_ ids: [MessageId]) {
+        // Венграм: удалённые сообщения (в каналах и супергруппах) остаются на устройстве с пометкой.
+        let vgKept = vgKeepDeletedMessages(transaction: transaction, ids: ids)
+        let ids = vgKept.isEmpty ? ids : ids.filter { !vgKept.contains($0) }
+        if ids.isEmpty {
+            return
+        }
         _internal_deleteMessages(transaction: transaction, mediaBox: mediaBox, ids: ids, manualAddMessageThreadStatsDifference: { id, add, remove in
             self.addMessageThreadStatsDifference(threadKey: id, remove: remove, addedMessagePeer: nil, addedMessageId: nil, isOutgoing: false)
         })

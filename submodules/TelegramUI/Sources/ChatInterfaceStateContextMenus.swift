@@ -1367,6 +1367,36 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
             }
         }
         
+        // Венграм: прежние версии отредактированного сообщения.
+        if let vgHistory = message.vgEditHistory, !vgHistory.entries.isEmpty {
+            actions.append(.action(ContextMenuActionItem(text: "История правок (\(vgHistory.entries.count))", icon: { theme in
+                return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Edit"), color: theme.actionSheet.primaryTextColor)
+            }, action: { c, _ in
+                c?.dismiss(completion: {
+                    let presentationData = context.sharedContext.currentPresentationData.with { $0 }
+                    var lines: [String] = []
+                    for (index, entry) in vgHistory.entries.enumerated() {
+                        let date = stringForMediumDate(timestamp: entry.date, strings: presentationData.strings, dateTimeFormat: presentationData.dateTimeFormat)
+                        lines.append("\(index + 1). \(date)\n\(entry.text)")
+                    }
+                    lines.append("Сейчас:\n\(message.text)")
+                    let historyText = lines.joined(separator: "\n\n")
+                    controllerInteraction.presentController(textAlertController(
+                        context: context,
+                        title: "История правок",
+                        text: historyText,
+                        actions: [
+                            TextAlertAction(type: .genericAction, title: "Скопировать", action: {
+                                UIPasteboard.general.string = historyText
+                            }),
+                            TextAlertAction(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})
+                        ],
+                        actionLayout: .vertical
+                    ), nil)
+                })
+            })))
+        }
+        
         let isCopyProtected = chatPresentationInterfaceState.copyProtectionEnabled || message.isCopyProtected()
         if !messageText.isEmpty || richMessageMarkdown != nil || (resourceAvailable && isImage) || diceEmoji != nil {
             if !isExpired {

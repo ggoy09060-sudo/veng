@@ -6,6 +6,7 @@ import TelegramStringFormatting
 import TextFormat
 import LocalizedPeerData
 import AccountContext
+import VenggramCore
 
 public enum MessageTimestampStatusFormat {
     case full
@@ -256,6 +257,11 @@ public func stringForMessageTimestampStatus(
         if let authorTitle = authorTitle, !authorTitle.isEmpty {
             dateText = "\(authorTitle), \(dateText)"
         }
+    }
+    
+    // Венграм: сообщение удалено на сервере, но сохранено на устройстве.
+    if message.attributes.contains(where: { $0 is VGDeletedMessageAttribute }) && VGSettings.shared.bool(.messagesShowDeletedMark) {
+        dateText = "\(VGSettings.deletedMarkText) \(dateText)"
     }
     
     return dateText

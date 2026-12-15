@@ -1985,6 +1985,10 @@ final class GiftOptionsScreenComponent: Component {
                     if let disallowedGifts, disallowedGifts.contains(.unique) {
                     } else {
                         self.transferStarGifts = profileGiftsState.filteredGifts.compactMap { gift in
+                            // Венграм: локальные копии существуют только на устройстве, сервер передать их не может.
+                            if gift.reference?.venggramLocalId != nil {
+                                return nil
+                            }
                             if case .unique = gift.gift {
                                 return gift
                             } else {

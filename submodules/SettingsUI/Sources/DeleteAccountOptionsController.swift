@@ -215,7 +215,7 @@ public func deleteAccountOptionsController(context: AccountContext, navigationCo
                 }
             }
 
-            if count >= maximumAvailableAccounts {
+            if vgAccountsLimitReached(count: count, maximum: maximumAvailableAccounts) {
                 var replaceImpl: ((ViewController) -> Void)?
                 let controller = PremiumLimitScreen(context: context, subject: .accounts, count: Int32(count), action: {
                     let controller = PremiumIntroScreen(context: context, source: .accounts)

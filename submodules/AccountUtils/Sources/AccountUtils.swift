@@ -3,8 +3,17 @@ import SwiftSignalKit
 import TelegramCore
 import TelegramUIPreferences
 import AccountContext
+import VenggramCore
 
-public let maximumNumberOfAccounts = 3
+// Венграм: ограничение числа аккаунтов снимается переключателем «Аккаунты без ограничения».
+public var maximumNumberOfAccounts: Int {
+    return VGSettings.shared.maximumAccounts(standard: 3)
+}
+
+/// Достигнут ли предел аккаунтов: `maximum` — предел Telegram (3, с Premium 4), Венграм может его снять.
+public func vgAccountsLimitReached(count: Int, maximum: Int) -> Bool {
+    return count >= VGSettings.shared.maximumAccounts(standard: maximum)
+}
 public let maximumPremiumNumberOfAccounts = 4
 
 public func activeAccountsAndPeers(context: AccountContext, includePrimary: Bool = false) -> Signal<((AccountContext, EnginePeer)?, [(AccountContext, EnginePeer, Int32)]), NoError> {

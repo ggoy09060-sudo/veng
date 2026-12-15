@@ -37,12 +37,22 @@ public enum VGKey: String, CaseIterable {
     // Дополнительно
     case advancedFastAnimations
 
+    // Аккаунты
+    case accountsUnlimited
+
+    // Сообщения
+    case messagesSaveDeleted
+    case messagesSaveEdits
+    case messagesShowDeletedMark
+
     public var defaultValue: Bool {
         switch self {
         case .ghostHideOnline, .ghostHideRead, .ghostHideTyping:
             // The master switch decides; these say what it hides once it is on.
             return true
         case .showPeerId:
+            return true
+        case .accountsUnlimited, .messagesSaveDeleted, .messagesSaveEdits, .messagesShowDeletedMark:
             return true
         default:
             return false
@@ -155,6 +165,18 @@ public final class VGSettings {
     public var confirmsCalls: Bool {
         return self.bool(.privacyConfirmCalls)
     }
+
+    // MARK: - Аккаунты
+
+    /// Сколько аккаунтов можно добавить: без ограничения, если включено, иначе как в Telegram.
+    public func maximumAccounts(standard: Int) -> Int {
+        return self.bool(.accountsUnlimited) ? Int.max : standard
+    }
+
+    // MARK: - Сообщения
+
+    /// Подпись к времени удалённого сообщения, которое Венграм оставил на устройстве.
+    public static let deletedMarkText = "удалено"
 
     // MARK: - Effective values, read by the features themselves
 

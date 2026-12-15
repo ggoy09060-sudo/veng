@@ -49,6 +49,8 @@ enum VGSectionKind {
     case gifts
     /// Резервная копия настроек: экспорт, импорт, сброс.
     case backup
+    /// Темы Венграм и вид пузырей.
+    case appearance
 }
 
 struct VGSection {
@@ -80,15 +82,7 @@ enum VGCatalog {
 
     /// The sections in the order the main screen lists them.
     static let sections: [VGSection] = [
-        VGSection(id: "appearance", title: "Внешний вид", subtitle: "Аватарки, пузыри сообщений, эффекты", icon: VGIcon(symbol: "paintbrush.fill", color: 0x5856D6), kind: .planned([
-            "Квадратные аватарки вместо круглых",
-            "Компактный список чатов",
-            "Скруглённые и прозрачные пузыри сообщений",
-            "Обводка сообщений своим цветом",
-            "OLED-тема: чистый чёрный фон",
-            "Скрыть полосу историй над чатами",
-            "Старый интерфейс Telegram 11.15"
-        ])),
+        VGSection(id: "appearance", title: "Внешний вид", subtitle: "Темы Венграм, OLED, пузыри сообщений", icon: VGIcon(symbol: "paintbrush.fill", color: 0x5856D6), kind: .appearance),
         VGSection(id: "notifications", title: "Уведомления", subtitle: "Локальные уведомления", icon: VGIcon(symbol: "bell.fill", color: 0xFF3B30), kind: .planned([
             "Уведомление, когда собеседник удалил сообщение",
             "Уведомление, когда собеседник изменил сообщение"
@@ -97,10 +91,19 @@ enum VGCatalog {
             "Включить или выключить размытие панелей",
             "Сила размытия"
         ])),
-        VGSection(id: "messages", title: "Сообщения", subtitle: "Удалённые, изменённые, кэш", icon: VGIcon(symbol: "bubble.left.fill", color: 0x34C759), kind: .planned([
-            "Сохранять удалённые сообщения с пометкой",
-            "История правок сообщения",
-            "Очистка кэша Венграм"
+        VGSection(id: "messages", title: "Сообщения", subtitle: "Удалённые и изменённые", icon: VGIcon(symbol: "bubble.left.fill", color: 0x34C759), kind: .options([
+            VGGroup(header: "Удалённые", toggles: [
+                VGToggle(.messagesSaveDeleted, "Сохранять удалённые", subtitle: "Сообщение, которое удалил собеседник, остаётся у тебя"),
+                VGToggle(.messagesShowDeletedMark, "Пометка «удалено»", subtitle: "Рядом со временем сообщения", dependsOn: .messagesSaveDeleted)
+            ], footer: "Работает для сообщений, удалённых после включения, пока приложение получает обновления. Не сохраняются: свои сообщения, удалённые с другого устройства, исчезающие сообщения и медиа «на один просмотр». Сохранённое удалённое можно убрать у себя обычным удалением."),
+            VGGroup(header: "Изменённые", toggles: [
+                VGToggle(.messagesSaveEdits, "История правок", subtitle: "Запоминать прежний текст изменённых сообщений")
+            ], footer: "Зажми изменённое сообщение и выбери «История правок», чтобы увидеть прежние версии. Хранится до 20 версий, только на этом устройстве.")
+        ])),
+        VGSection(id: "accounts", title: "Аккаунты", subtitle: "Без ограничения на количество", icon: VGIcon(symbol: "person.2.fill", color: 0xFF9500), kind: .options([
+            VGGroup(header: nil, toggles: [
+                VGToggle(.accountsUnlimited, "Аккаунты без ограничения", subtitle: "Добавлять больше 3 аккаунтов (4 с Premium)")
+            ], footer: "Каждый аккаунт работает в фоне и расходует память и заряд. На старых iPhone с большим числом аккаунтов приложение может работать медленнее.")
         ])),
         VGSection(id: "camera", title: "Камера", subtitle: "HD-отправка, кружки", icon: VGIcon(symbol: "camera.fill", color: 0x8E8E93), kind: .planned([
             "Отправлять фото без сжатия по умолчанию",

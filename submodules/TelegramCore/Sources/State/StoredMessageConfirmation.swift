@@ -269,6 +269,9 @@ func confirmStoredMessagesOnce(accountPeerId: PeerId, postbox: Postbox, source: 
 /// Returns the ids it deleted: the private-chat and basic-group ones, then the channel ones, each in the order given.
 @discardableResult
 func deleteStoredMessagesAsReceivedDeletion(transaction: Transaction, mediaBox: MediaBox, ids: [MessageId]) -> [MessageId] {
+    // Венграм: удалённые собеседником сообщения остаются на устройстве с пометкой.
+    let vgKept = vgKeepDeletedMessages(transaction: transaction, ids: ids)
+    let ids = vgKept.isEmpty ? ids : ids.filter { !vgKept.contains($0) }
     var regularIds: [MessageId] = []
     var channelIds: [MessageId] = []
     for id in ids {
@@ -322,7 +325,12 @@ func applyStoredMessageConfirmation(transaction: Transaction, accountPeerId: Pee
     var refreshed: [StoreMessage] = []
     for message in confirmation.existing {
         if case let .Id(id) = message.id, isUnchanged(id) {
-            refreshed.append(message)
+            // Венграм: пометки и история правок переживают обновление с сервера.
+            if let previous = transaction.getMessage(id) {
+                refreshed.append(vgMergedServerMessage(previous: previous, updated: message))
+            } else {
+                refreshed.append(message)
+            }
         }
     }
 
