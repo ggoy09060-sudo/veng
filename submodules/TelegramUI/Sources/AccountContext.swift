@@ -6,6 +6,7 @@ import SwiftSignalKit
 import TelegramAudio
 import UIKit
 import TelegramCore
+import VenggramCore
 import Display
 import DeviceAccess
 import TelegramPresentationData
@@ -1062,7 +1063,26 @@ public final class AccountContextImpl: AccountContext {
         }
     }
     
+    // Венграм: подтверждение перед исходящим звонком (Настройки ▸ Венграм ▸ Конфиденциальность).
+    private var vgCallConfirmBypass = false
+
     public func requestCall(peerId: EnginePeer.Id, isVideo: Bool, completion: @escaping () -> Void) {
+        if VGSettings.shared.confirmsCalls && !self.vgCallConfirmBypass {
+            let presentationData = self.sharedContext.currentPresentationData.with { $0 }
+            self.sharedContext.mainWindow?.present(textAlertController(context: self, title: isVideo ? "Видеозвонок?" : "Позвонить?", text: "Начать исходящий звонок?", actions: [
+                TextAlertAction(type: .genericAction, title: presentationData.strings.Common_Cancel, action: {}),
+                TextAlertAction(type: .defaultAction, title: presentationData.strings.Common_OK, action: { [weak self] in
+                    guard let self else {
+                        return
+                    }
+                    self.vgCallConfirmBypass = true
+                    self.requestCall(peerId: peerId, isVideo: isVideo, completion: completion)
+                    self.vgCallConfirmBypass = false
+                })
+            ]), on: .root)
+            return
+        }
+
         guard let callResult = self.sharedContext.callManager?.requestCall(context: self, peerId: peerId, isVideo: isVideo, endCurrentIfAny: false) else {
             return
         }

@@ -287,6 +287,14 @@ func infoItems(
                     interaction.requestLayout(animated)
                 }))
             }
+            if VGSettings.shared.bool(.showUsername), let username = user.addressName, !username.isEmpty {
+                let usernameText = "@\(username)"
+                items[currentPeerInfoSection]!.append(PeerInfoScreenLabeledValueItem(id: AnyHashable("venggram_username"), label: "Юзернейм", text: usernameText, textColor: .primary, action: { _, _ in
+                    UIPasteboard.general.string = usernameText
+                }, requestLayout: { animated in
+                    interaction.requestLayout(animated)
+                }))
+            }
             if VGSettings.shared.bool(.showRegistrationDate), let timestamp = vgEstimatedRegistrationTimestamp(userId: user.id.id._internalGetInt64Value()) {
                 let formatter = DateFormatter()
                 formatter.locale = Locale(identifier: "ru_RU")
@@ -296,7 +304,12 @@ func infoItems(
                     interaction.requestLayout(animated)
                 }))
             }
-            
+            if VGSettings.shared.bool(.showAccountAge), let timestamp = vgEstimatedRegistrationTimestamp(userId: user.id.id._internalGetInt64Value()) {
+                items[currentPeerInfoSection]!.append(PeerInfoScreenLabeledValueItem(id: AnyHashable("venggram_account_age"), label: "Возраст аккаунта", text: vgAccountAgeText(since: timestamp), textColor: .primary, action: nil, requestLayout: { animated in
+                    interaction.requestLayout(animated)
+                }))
+            }
+
             if user.isFake {
                 items[currentPeerInfoSection]!.append(PeerInfoScreenLabeledValueItem(id: ItemAbout, label: "", text: user.botInfo != nil ? presentationData.strings.UserInfo_FakeBotWarning : presentationData.strings.UserInfo_FakeUserWarning, textColor: .primary, textBehavior: .multiLine(maxLines: 100, enabledEntities: user.botInfo != nil ? enabledPrivateBioEntities : []), action: nil, requestLayout: { animated in
                     interaction.requestLayout(animated)

@@ -13,6 +13,8 @@ public enum VGKey: String, CaseIterable {
     case showPeerId
     case showDatacenter
     case showRegistrationDate
+    case showAccountAge
+    case showUsername
 
     // Вкладки
     case hideCallsTab
@@ -30,6 +32,7 @@ public enum VGKey: String, CaseIterable {
 
     // Конфиденциальность
     case privacyAppSwitcherBlur
+    case privacyConfirmCalls
 
     public var defaultValue: Bool {
         switch self {
@@ -143,6 +146,11 @@ public final class VGSettings {
     /// Закрывать содержимое приложения размытием, когда оно уходит в переключатель приложений.
     public var blursInAppSwitcher: Bool {
         return self.bool(.privacyAppSwitcherBlur)
+    }
+
+    /// Спрашивать подтверждение перед исходящим звонком.
+    public var confirmsCalls: Bool {
+        return self.bool(.privacyConfirmCalls)
     }
 
     // MARK: - Effective values, read by the features themselves

@@ -120,14 +120,19 @@ enum VGCatalog {
         VGSection(id: "privacy", title: "Конфиденциальность", subtitle: "Защита приложения и звонков", icon: VGIcon(symbol: "lock.fill", color: 0x007AFF), kind: .options([
             VGGroup(header: "Переключатель приложений", toggles: [
                 VGToggle(.privacyAppSwitcherBlur, "Размывать приложение", subtitle: "Скрывает содержимое, когда приложение уходит в фон")
-            ], footer: "Когда ты сворачиваешь приложение, в переключателе приложений вместо чатов будет размытая заставка. Подтверждение перед звонком — скоро.")
+            ], footer: "Когда ты сворачиваешь приложение, в переключателе приложений вместо чатов будет размытая заставка."),
+            VGGroup(header: "Звонки", toggles: [
+                VGToggle(.privacyConfirmCalls, "Подтверждение перед звонком", subtitle: "Спрашивать, прежде чем начать исходящий звонок")
+            ], footer: "Защищает от случайного звонка по ошибочному нажатию.")
         ])),
         VGSection(id: "info", title: "Информация", subtitle: "ID, дата-центр, регистрация", icon: VGIcon(symbol: "info.circle.fill", color: 0x007AFF), kind: .options([
             VGGroup(header: "В профиле", toggles: [
                 VGToggle(.showPeerId, "Показывать ID", subtitle: "Нажми на ID в профиле, чтобы скопировать"),
+                VGToggle(.showUsername, "Показывать @username", subtitle: "Юзернейм отдельной строкой, копируется по нажатию"),
                 VGToggle(.showDatacenter, "Показывать дата-центр", subtitle: "Определяется по фото профиля"),
-                VGToggle(.showRegistrationDate, "Примерная дата регистрации", subtitle: "Оценка по ID, со знаком «≈», может ошибаться на месяцы")
-            ], footer: "Точной даты создания аккаунта у Telegram нет. Дата регистрации считается по ID и показывается приблизительно.")
+                VGToggle(.showRegistrationDate, "Примерная дата регистрации", subtitle: "Оценка по ID, со знаком «≈», может ошибаться на месяцы"),
+                VGToggle(.showAccountAge, "Возраст аккаунта", subtitle: "Сколько примерно лет и месяцев аккаунту")
+            ], footer: "Точной даты создания аккаунта у Telegram нет. Дата регистрации и возраст считаются по ID и показываются приблизительно.")
         ])),
         VGSection(id: "advanced", title: "Дополнительно", subtitle: "Вибрация, реакции, ускорение", icon: VGIcon(symbol: "slider.horizontal.3", color: 0x8E8E93), kind: .planned([
             "Убрать реакции под сообщениями",

@@ -45,3 +45,26 @@ public func vgEstimatedRegistrationTimestamp(userId: Int64) -> Double? {
     }
     return nil
 }
+
+/// Примерный возраст аккаунта по оценочной дате регистрации: «≈ N г M мес».
+public func vgAccountAgeText(since timestamp: Double) -> String {
+    let now = Date().timeIntervalSince1970
+    var delta = now - timestamp
+    if delta < 0 {
+        delta = 0
+    }
+    let totalMonths = Int(delta / (30.4375 * 24 * 60 * 60))
+    let years = totalMonths / 12
+    let months = totalMonths % 12
+    if years <= 0 && months <= 0 {
+        return "≈ меньше месяца"
+    }
+    var parts: [String] = []
+    if years > 0 {
+        parts.append("\(years) г")
+    }
+    if months > 0 {
+        parts.append("\(months) мес")
+    }
+    return "≈ " + parts.joined(separator: " ")
+}
