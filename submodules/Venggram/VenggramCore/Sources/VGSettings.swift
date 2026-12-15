@@ -31,20 +31,12 @@ public enum VGKey: String, CaseIterable {
     // Конфиденциальность
     case privacyAppSwitcherBlur
 
-    // Подарки
-    case giftsAutoPinCopied
-    case giftsHideBalance
-    case giftsConfirmDelete
-    case giftsDefaultCurrencyTon
-
     public var defaultValue: Bool {
         switch self {
         case .ghostHideOnline, .ghostHideRead, .ghostHideTyping:
             // The master switch decides; these say what it hides once it is on.
             return true
         case .showPeerId:
-            return true
-        case .giftsConfirmDelete:
             return true
         default:
             return false
@@ -151,28 +143,6 @@ public final class VGSettings {
     /// Закрывать содержимое приложения размытием, когда оно уходит в переключатель приложений.
     public var blursInAppSwitcher: Bool {
         return self.bool(.privacyAppSwitcherBlur)
-    }
-
-    // MARK: - Подарки
-
-    /// Автоматически закреплять скопированный подарок наверху коллекции.
-    public var giftsAutoPinCopied: Bool {
-        return self.bool(.giftsAutoPinCopied)
-    }
-
-    /// Скрывать демонстрационный баланс из раздела «Подарки».
-    public var giftsHideBalance: Bool {
-        return self.bool(.giftsHideBalance)
-    }
-
-    /// Спрашивать подтверждение перед удалением локального подарка.
-    public var giftsConfirmDelete: Bool {
-        return self.bool(.giftsConfirmDelete)
-    }
-
-    /// Валюта по умолчанию при покупке: true — TON, false — звёзды.
-    public var giftsDefaultCurrencyTon: Bool {
-        return self.bool(.giftsDefaultCurrencyTon)
     }
 
     // MARK: - Effective values, read by the features themselves

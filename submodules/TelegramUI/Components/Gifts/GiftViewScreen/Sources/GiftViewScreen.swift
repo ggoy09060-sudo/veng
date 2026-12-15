@@ -43,7 +43,6 @@ import ChatMessagePaymentAlertController
 import TableComponent
 import PeerTableCellComponent
 import AvatarComponent
-import VenggramCore
 import VenggramUI
 import GlassControls
 import GlassBarButtonComponent
@@ -8636,12 +8635,6 @@ extension GiftViewSheetContent.State {
             return
         }
         let context = self.vgContext
-        // Настройка «Подтверждать удаление» (Венграм ▸ Настройки подарков). Если выключена — удаляем сразу.
-        if !VGSettings.shared.giftsConfirmDelete {
-            VGLocalGiftStore.shared.remove(accountPeerId: context.account.peerId, localId: localId)
-            self.dismiss(animated: true)
-            return
-        }
         let presentationData = context.sharedContext.currentPresentationData.with { $0 }
         let alert = textAlertController(context: context, title: "Удалить подарок?", text: "Локальная копия исчезнет из профиля. Отменить нельзя.", actions: [
             TextAlertAction(type: .genericAction, title: presentationData.strings.Common_Cancel, action: {}),

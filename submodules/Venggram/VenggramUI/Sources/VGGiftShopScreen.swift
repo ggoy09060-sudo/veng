@@ -96,22 +96,19 @@ public func vgGiftShopController(context: AccountContext) -> ViewController {
             }
         }
 
-        let starsButton = ActionSheetButtonItem(title: "Купить за \(starsPrice.displayString)", action: { [weak actionSheet] in
-            actionSheet?.dismissAnimated()
-            performBuy(starsPrice)
-        })
-        let tonButton = ActionSheetButtonItem(title: "Купить за \(tonPrice.displayString)", action: { [weak actionSheet] in
-            actionSheet?.dismissAnimated()
-            performBuy(tonPrice)
-        })
-        // Настройка «Покупать за TON по умолчанию» решает, какая кнопка идёт первой.
-        let priceButtons: [ActionSheetButtonItem] = VGSettings.shared.giftsDefaultCurrencyTon ? [tonButton, starsButton] : [starsButton, tonButton]
-        var buyItems: [ActionSheetItem] = [ActionSheetTextItem(title: "Купить за демо-валюту", parseMarkdown: false)]
-        buyItems.append(contentsOf: priceButtons)
-
         let actionSheet = ActionSheetController(presentationData: presentationData)
         actionSheet.setItemGroups([
-            ActionSheetItemGroup(items: buyItems),
+            ActionSheetItemGroup(items: [
+                ActionSheetTextItem(title: "Купить за демо-валюту", parseMarkdown: false),
+                ActionSheetButtonItem(title: "Купить за \(starsPrice.displayString)", action: { [weak actionSheet] in
+                    actionSheet?.dismissAnimated()
+                    performBuy(starsPrice)
+                }),
+                ActionSheetButtonItem(title: "Купить за \(tonPrice.displayString)", action: { [weak actionSheet] in
+                    actionSheet?.dismissAnimated()
+                    performBuy(tonPrice)
+                })
+            ]),
             ActionSheetItemGroup(items: [
                 ActionSheetButtonItem(title: presentationData.strings.Common_Cancel, color: .accent, font: .bold, action: { [weak actionSheet] in
                     actionSheet?.dismissAnimated()

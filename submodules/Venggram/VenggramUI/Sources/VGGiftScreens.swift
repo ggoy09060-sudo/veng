@@ -8,7 +8,6 @@ import ItemListUI
 import PresentationDataUtils
 import AccountContext
 import PromptUI
-import VenggramCore
 
 // Венграм: экраны локальных подарков — «Маркет», «История подарков» и раздел «Подарки» в настройках Венграм.
 // Данные лежат в `VGLocalGiftStore` (TelegramCore), сами подарки открываются нативным экраном подарка.
@@ -278,9 +277,6 @@ private func vgGiftViewController(context: AccountContext, gift: VGLocalGift) ->
 }
 
 private func vgBalanceRows(_ builder: inout VGGiftEntryBuilder, snapshot: VGLocalGiftsSnapshot) {
-    if VGSettings.shared.giftsHideBalance {
-        return
-    }
     builder.header("Демо-баланс")
     builder.row(icon: vgStarsIcon, title: "Звёзды", label: "\(snapshot.starsBalance)", action: nil)
     builder.row(icon: vgTonIcon, title: "TON", label: vgFormatNanotons(snapshot.tonBalance), action: nil)

@@ -39,7 +39,6 @@ swift_library(
         "//submodules/TelegramUI/Components/Gifts/GiftAnimationComponent",
         "//submodules/TelegramUI/Components/CheckComponent",
         "//submodules/UndoUI",
-        "//submodules/Venggram/VenggramCore",
         "//submodules/Venggram/VenggramUI",
         "//submodules/ConfettiEffect",
         "//submodules/TooltipUI",

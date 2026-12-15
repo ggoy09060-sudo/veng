@@ -117,16 +117,6 @@ enum VGCatalog {
             ], footer: "Чаты, прочитанные в режиме призрака, останутся непрочитанными на других твоих устройствах. Если ответить в чате, собеседник, скорее всего, увидит прочтение.")
         ])),
         VGSection(id: "gifts", title: "Подарки", subtitle: "Локальные копии, маркет, история", icon: VGIcon(symbol: "gift.fill", color: 0xAF52DE), kind: .gifts),
-        VGSection(id: "giftprefs", title: "Настройки подарков", subtitle: "Валюта, баланс, копирование, удаление", icon: VGIcon(symbol: "slider.horizontal.3", color: 0xAF52DE), kind: .options([
-            VGGroup(header: "Покупка", toggles: [
-                VGToggle(.giftsDefaultCurrencyTon, "Покупать за TON по умолчанию", subtitle: "Иначе по умолчанию — демо-звёзды")
-            ], footer: nil),
-            VGGroup(header: "Коллекция", toggles: [
-                VGToggle(.giftsAutoPinCopied, "Закреплять скопированные", subtitle: "Новая копия сразу наверху коллекции"),
-                VGToggle(.giftsHideBalance, "Скрыть демо-баланс", subtitle: "Не показывать звёзды и TON в разделе «Подарки»"),
-                VGToggle(.giftsConfirmDelete, "Подтверждать удаление", subtitle: "Спрашивать перед удалением подарка")
-            ], footer: "Всё это касается только локальных подарков Венграм. Настоящие подарки Telegram и баланс не затрагиваются.")
-        ])),
         VGSection(id: "privacy", title: "Конфиденциальность", subtitle: "Защита приложения и звонков", icon: VGIcon(symbol: "lock.fill", color: 0x007AFF), kind: .options([
             VGGroup(header: "Переключатель приложений", toggles: [
                 VGToggle(.privacyAppSwitcherBlur, "Размывать приложение", subtitle: "Скрывает содержимое, когда приложение уходит в фон")
