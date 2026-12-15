@@ -1,6 +1,7 @@
 import Foundation
 import SwiftSignalKit
 import Postbox
+import VenggramCore
 
 // Венграм: локальные подарки.
 //
@@ -355,7 +356,13 @@ public final class VGLocalGiftStore {
     public func copyToSelf(accountPeerId: EnginePeer.Id, gift: ProfileGiftsContext.State.StarGift, sourcePeer: EnginePeer?) -> VGLocalGift? {
         var result: VGLocalGift?
         self.mutate(accountPeerId: accountPeerId) { snapshot in
-            let item = self.makeLocalGift(snapshot: &snapshot, gift: gift.gift, sourcePeer: sourcePeer, origin: .copied)
+            var item = self.makeLocalGift(snapshot: &snapshot, gift: gift.gift, sourcePeer: sourcePeer, origin: .copied)
+            if VGSettings.shared.giftsAutoPinCopied {
+                // Настройка «Закреплять скопированные»: новая копия сразу наверху коллекции.
+                item.pinnedToTop = true
+                let maxOrder = snapshot.gifts.filter { $0.pinnedToTop }.map { $0.pinOrder }.max() ?? 0
+                item.pinOrder = maxOrder + 1
+            }
             snapshot.gifts.append(item)
             self.appendOperation(&snapshot, kind: .copied, gift: item, peerId: sourcePeer?.id, peerTitle: sourcePeer?.debugDisplayTitle, price: nil)
             result = item
