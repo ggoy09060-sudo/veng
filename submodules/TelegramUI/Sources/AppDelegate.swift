@@ -2282,6 +2282,8 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
 
     func handleDidBecomeActive() {
         self.vgHidePrivacyCover()
+        // Венграм: ускорение анимаций интерфейса (Настройки ▸ Венграм ▸ Дополнительно).
+        self.window?.layer.speed = VGSettings.shared.bool(.advancedFastAnimations) ? 1.5 : 1.0
         self.isInForegroundValue = true
         self.isInForegroundPromise.set(true)
         self.isActiveValue = true

@@ -34,6 +34,9 @@ public enum VGKey: String, CaseIterable {
     case privacyAppSwitcherBlur
     case privacyConfirmCalls
 
+    // Дополнительно
+    case advancedFastAnimations
+
     public var defaultValue: Bool {
         switch self {
         case .ghostHideOnline, .ghostHideRead, .ghostHideTyping:

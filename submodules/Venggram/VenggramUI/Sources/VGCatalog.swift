@@ -134,13 +134,10 @@ enum VGCatalog {
                 VGToggle(.showAccountAge, "Возраст аккаунта", subtitle: "Сколько примерно лет и месяцев аккаунту")
             ], footer: "Точной даты создания аккаунта у Telegram нет. Дата регистрации и возраст считаются по ID и показываются приблизительно.")
         ])),
-        VGSection(id: "advanced", title: "Дополнительно", subtitle: "Вибрация, реакции, ускорение", icon: VGIcon(symbol: "slider.horizontal.3", color: 0x8E8E93), kind: .planned([
-            "Убрать реакции под сообщениями",
-            "Полное время у системных сообщений",
-            "Выключить вибрацию",
-            "Подтверждение перед отправкой стикера или голосового",
-            "Ускорить анимации интерфейса",
-            "Бесконечные недавние стикеры"
+        VGSection(id: "advanced", title: "Дополнительно", subtitle: "Вибрация, реакции, ускорение", icon: VGIcon(symbol: "slider.horizontal.3", color: 0x8E8E93), kind: .options([
+            VGGroup(header: "Интерфейс", toggles: [
+                VGToggle(.advancedFastAnimations, "Ускорить анимации", subtitle: "Переходы и анимации в 1,5 раза быстрее")
+            ], footer: "Применяется после перезапуска приложения. Скоро: убрать реакции под сообщениями, полное время у системных сообщений, выключить вибрацию, подтверждение перед отправкой голосового или стикера.")
         ])),
         VGSection(id: "menu", title: "Разделы меню", subtitle: "Что показывать в настройках Telegram", icon: VGIcon(symbol: "eye.fill", color: 0xFF9500), kind: .options([
             VGGroup(header: "Скрыть в настройках", toggles: [
