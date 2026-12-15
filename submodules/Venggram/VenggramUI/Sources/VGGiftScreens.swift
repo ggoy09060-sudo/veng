@@ -19,7 +19,6 @@ private enum VGGiftRowAction: Equatable {
     case lotMenu(Int64)
     case listGift(Int64)
     case market
-    case shop
     case history
     case resetBalance
     case clearHistory
@@ -126,7 +125,6 @@ private struct VGGiftEntryBuilder {
 private let vgStarsIcon = VGIcon(symbol: "star.fill", color: 0xFFA800)
 private let vgTonIcon = VGIcon(symbol: "diamond.fill", color: 0x0098EA)
 private let vgMarketIcon = VGIcon(symbol: "cart.fill", color: 0x34C759)
-private let vgShopIcon = VGIcon(symbol: "bag.fill", color: 0xFF9500)
 private let vgHistoryIcon = VGIcon(symbol: "clock.arrow.circlepath", color: 0x007AFF)
 private let vgGiftIcon = VGIcon(symbol: "gift.fill", color: 0xAF52DE)
 
@@ -205,8 +203,6 @@ private func vgGiftListController(context: AccountContext, title: String, buildE
             vgPresentListingFlow(context: context, localId: localId, present: { c in presentImpl?(c) }, completion: nil)
         case .market:
             pushImpl?(vgGiftMarketController(context: context))
-        case .shop:
-            pushImpl?(vgGiftShopController(context: context))
         case .history:
             pushImpl?(vgGiftHistoryController(context: context))
         case .resetBalance:
@@ -292,7 +288,6 @@ public func vgGiftsHubController(context: AccountContext) -> ViewController {
         vgBalanceRows(&builder, snapshot: snapshot)
 
         builder.newSection()
-        builder.row(icon: vgShopIcon, title: "Магазин подарков", subtitle: "Купить за демо-звёзды или TON", label: "", action: .shop)
         builder.row(icon: vgMarketIcon, title: "Маркет", subtitle: "Свои лоты и выставление подарков", label: snapshot.listedGifts.isEmpty ? "" : "\(snapshot.listedGifts.count)", action: .market)
         builder.row(icon: vgHistoryIcon, title: "История подарков", subtitle: "Копирование, покупки, передачи", label: snapshot.history.isEmpty ? "" : "\(snapshot.history.count)", action: .history)
 
@@ -322,9 +317,6 @@ public func vgGiftMarketController(context: AccountContext) -> ViewController {
     return vgGiftListController(context: context, title: "Маркет", buildEntries: { snapshot, _ in
         var builder = VGGiftEntryBuilder()
         vgBalanceRows(&builder, snapshot: snapshot)
-
-        builder.newSection()
-        builder.row(icon: vgShopIcon, title: "Магазин подарков", subtitle: "Купить подарки за демо-звёзды или TON", action: .shop)
 
         builder.newSection()
         let listed = snapshot.orderedGifts.filter { $0.listing != nil }

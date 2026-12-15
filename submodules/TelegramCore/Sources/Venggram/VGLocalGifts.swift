@@ -380,23 +380,6 @@ public final class VGLocalGiftStore {
         return result
     }
 
-    /// «Купить подарок в магазине»: покупка подарка из каталога Telegram за демо-валюту. Создаёт локальную копию.
-    public func buyCatalogGift(accountPeerId: EnginePeer.Id, gift: StarGift, price: VGLocalGiftPrice) -> Result<VGLocalGift, VGLocalGiftError> {
-        var result: Result<VGLocalGift, VGLocalGiftError> = .failure(.notFound)
-        self.mutate(accountPeerId: accountPeerId) { snapshot in
-            guard snapshot.balance(price.currency) >= price.amount else {
-                result = .failure(.insufficientFunds(price.currency))
-                return
-            }
-            self.changeBalance(&snapshot, currency: price.currency, delta: -price.amount)
-            let item = self.makeLocalGift(snapshot: &snapshot, gift: gift, sourcePeer: nil, origin: .bought)
-            snapshot.gifts.append(item)
-            self.appendOperation(&snapshot, kind: .bought, gift: item, peerId: nil, peerTitle: nil, price: price)
-            result = .success(item)
-        }
-        return result
-    }
-
     /// «Скопировать подарок»: ещё один экземпляр своего локального подарка.
     @discardableResult
     public func duplicate(accountPeerId: EnginePeer.Id, localId: Int64) -> VGLocalGift? {
